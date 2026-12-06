@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ebenezer Paul G — Cybersecurity Student &amp; Aspiring Security Analyst</title>
+    <meta
+      name="description"
+      content="Portfolio of Ebenezer Paul G, Cybersecurity student at Karunya Institute of Technology and Sciences. Focused on SOC monitoring, network & Wi-Fi security, pentesting, DFIR, and AppSec."
+    />
+    <meta
+      name="keywords"
+      content="Ebenezer Paul G, Cybersecurity, Security Analyst, SOC Analyst, Kali Linux, Hyprland, Karunya Institute, Pentesting, DFIR, AppSec"
+    />
+    <script>
+      // Day-of-week dynamic accent color inspired by pierre.io, applied before first paint.
+      (function () {
+        var dayColors = [
+          '255, 46, 157', // Sun — neon pink
+          '0, 87, 255',   // Mon — electric blue
+          '0, 229, 255',  // Tue — cyber cyan
+          '255, 90, 0',   // Wed — amber orange
+          '163, 255, 46', // Thu — acid chartreuse
+          '176, 38, 255', // Fri — neon purple
+          '255, 36, 66',  // Sat — crimson
+        ];
+        var day = new Date().getDay();
+        document.documentElement.style.setProperty('--accent', dayColors[day]);
+        try {
+          var savedTheme = localStorage.getItem('ep_theme');
+          if (savedTheme === 'light' || savedTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
