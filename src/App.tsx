@@ -14,6 +14,8 @@ import {
   MapPin,
   Sparkles,
   ArrowDown,
+  Eye,
+  Box,
 } from 'lucide-react';
 import {
   CORE_DUMP_ENTRIES,
@@ -26,6 +28,7 @@ import {
 import { ZoopText } from './components/ZoopText';
 import { CustomCursor } from './components/CustomCursor';
 import { HackerSocIsland } from './components/HackerSocIsland';
+import { InteractivePortrait3D } from './components/InteractivePortrait3D';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { soundEngine } from './utils/soundEngine';
 
@@ -63,6 +66,7 @@ export function App() {
   const [sfxOn, setSfxOn] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [hotspotToast, setHotspotToast] = useState<string | null>(null);
+  const [sceneMode, setSceneMode] = useState<'island' | 'watcher'>('island');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -165,12 +169,16 @@ export function App() {
     <div className="app-shell">
       <CustomCursor />
 
-      {/* Full-viewport 3D Hacker SOC Desk Island with GSAP ScrollTrigger camera orbit */}
-      <HackerSocIsland
-        theme={theme}
-        accentRgb={accentRgb}
-        onInspectHotspot={handleHotspotInspect}
-      />
+      {/* Full-viewport 3D Backdrop: SOC Desk Island (maximeguillon.com) OR Cursor-Tracking 3D Character (stephanewillems) */}
+      {sceneMode === 'island' ? (
+        <HackerSocIsland
+          theme={theme}
+          accentRgb={accentRgb}
+          onInspectHotspot={handleHotspotInspect}
+        />
+      ) : (
+        <InteractivePortrait3D theme={theme} accentRgb={accentRgb} />
+      )}
 
       {/* Pierre.io-inspired Top Telemetry Navbar */}
       <header className="top-nav">
@@ -224,6 +232,20 @@ export function App() {
         </div>
 
         <div className="nav-actions">
+          <button
+            type="button"
+            className="theme-toggle hoverable"
+            onClick={() => {
+              soundEngine.playClick();
+              setSceneMode((m) => (m === 'island' ? 'watcher' : 'island'));
+            }}
+            onMouseEnter={() => soundEngine.playHover()}
+            title="Switch between 3D SOC Desk Island and Stephane Willems-style 3D Watcher"
+          >
+            {sceneMode === 'island' ? <Eye size={15} /> : <Box size={15} />}
+            <span>{sceneMode === 'island' ? '3D WATCHER' : 'SOC ISLAND'}</span>
+          </button>
+
           <button
             type="button"
             className="theme-toggle hoverable"
