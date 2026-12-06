@@ -97,9 +97,9 @@ const Portrait3DStage: React.FC<{
       );
       groupRef.current.position.x = 0.62;
       groupRef.current.position.y =
-        -0.22 + Math.sin(t * 1.35) * 0.03 + (1 - fade) * 2.1;
+        -0.36 + Math.sin(t * 1.35) * 0.025 + (1 - fade) * 2.1;
       groupRef.current.position.z = -(1 - fade) * 3.4;
-      const sc = 1 - (1 - fade) * 0.38;
+      const sc = 0.88 * (1 - (1 - fade) * 0.38);
       groupRef.current.scale.set(sc, sc, sc);
     }
 
@@ -138,19 +138,18 @@ const Portrait3DStage: React.FC<{
       spotTarget.position.set(px * 0.28, 0.1 + py * 0.22, 0.18);
     }
 
-    // Subtle specular eye highlights tracking cursor over Ebenezer's exact eye positions
-    // Normalized photo eye positions: left (436/1024 -> -0.074*w), right (600/1024 -> +0.086*w), y=424/1024 -> +0.086*h
+    // Subtle specular eye catchlights tracking cursor over Ebenezer's exact eye positions
     if (leftEyeGlintRef.current && rightEyeGlintRef.current) {
-      const gx = px * 0.022;
-      const gy = py * 0.014;
-      leftEyeGlintRef.current.position.set(-0.245 + gx, 0.295 + gy, 0.305);
-      rightEyeGlintRef.current.position.set(0.285 + gx, 0.298 + gy, 0.305);
+      const gx = px * 0.016;
+      const gy = py * 0.01;
+      leftEyeGlintRef.current.position.set(-0.27 + gx, 0.295 + gy, 0.31);
+      rightEyeGlintRef.current.position.set(0.265 + gx, 0.298 + gy, 0.31);
     }
 
     if (haloRef.current) {
       haloRef.current.rotation.z = t * 0.22;
       const mat = haloRef.current.material as THREE.MeshStandardMaterial;
-      mat.opacity = 0.72 * fade;
+      mat.opacity = 0.62 * fade;
     }
   });
 
@@ -181,7 +180,7 @@ const Portrait3DStage: React.FC<{
         distance={10}
       />
 
-      <group ref={groupRef} position={[0.62, -0.22, 0]}>
+      <group ref={groupRef} position={[0.62, -0.36, 0]} scale={[0.88, 0.88, 0.88]}>
         {/* Subdivided 256x256 3D Portrait Mesh driven by sculpted depth + normal maps */}
         <mesh castShadow receiveShadow>
           <planeGeometry args={[3.35, 3.35, 256, 256]} />
@@ -201,24 +200,24 @@ const Portrait3DStage: React.FC<{
         </mesh>
 
         {/* Subtle warm-amber cursor-reactive eye catchlights */}
-        <mesh ref={leftEyeGlintRef} position={[-0.245, 0.295, 0.305]}>
-          <sphereGeometry args={[0.011, 10, 10]} />
-          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.78} />
+        <mesh ref={leftEyeGlintRef} position={[-0.27, 0.295, 0.31]}>
+          <sphereGeometry args={[0.0055, 10, 10]} />
+          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.38} />
         </mesh>
-        <mesh ref={rightEyeGlintRef} position={[0.285, 0.298, 0.305]}>
-          <sphereGeometry args={[0.011, 10, 10]} />
-          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.78} />
+        <mesh ref={rightEyeGlintRef} position={[0.265, 0.298, 0.31]}>
+          <sphereGeometry args={[0.0055, 10, 10]} />
+          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.38} />
         </mesh>
 
         {/* Subtle golden-orange rim halo behind portrait */}
         <mesh ref={haloRef} position={[0, 0.15, -0.35]}>
-          <torusGeometry args={[1.62, 0.012, 12, 80]} />
+          <torusGeometry args={[1.45, 0.011, 12, 80]} />
           <meshStandardMaterial
             color="#ff9d2e"
             emissive="#ff8c1a"
-            emissiveIntensity={1.4}
+            emissiveIntensity={1.35}
             transparent
-            opacity={0.72}
+            opacity={0.62}
           />
         </mesh>
       </group>
