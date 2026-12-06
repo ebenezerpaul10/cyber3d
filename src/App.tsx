@@ -14,6 +14,7 @@ import {
   MapPin,
   Sparkles,
   ArrowDown,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   CORE_DUMP_ENTRIES,
@@ -23,20 +24,21 @@ import {
   PROFILE,
   SKILL_GROUPS,
 } from './data/portfolioData';
-import { ZoopText } from './components/ZoopText';
 import { CustomCursor } from './components/CustomCursor';
 import { Unified3DStage } from './components/Unified3DStage';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { soundEngine } from './utils/soundEngine';
 
-const DAY_COLORS = [
-  '255, 46, 157', // Sun
-  '0, 87, 255',   // Mon
-  '0, 229, 255',  // Tue
-  '255, 90, 0',   // Wed
-  '163, 255, 46', // Thu
-  '176, 38, 255', // Fri
-  '255, 36, 66',  // Sat
+const GRAND_EASE = [0.16, 1, 0.3, 1] as const;
+
+const NAV_ITEMS = [
+  { id: 'home', label: '01 Portrait' },
+  { id: 'cyber-land', label: '02 Cyber Land' },
+  { id: 'focus', label: '03 Focus' },
+  { id: 'labs', label: '04 Labs' },
+  { id: 'arsenal', label: '05 Arsenal' },
+  { id: 'coredump', label: '06 Core Dump' },
+  { id: 'contact', label: '07 Contact' },
 ];
 
 export function App() {
@@ -50,10 +52,12 @@ export function App() {
     return 'dark';
   });
 
-  const [accentRgb] = useState<string>(() => DAY_COLORS[new Date().getDay()]);
   const [istTime, setIstTime] = useState('--:--');
   const [utcTime, setUtcTime] = useState('--:--');
   const [activeNav, setActiveNav] = useState('home');
+  const [scrolledHeader, setScrolledHeader] = useState(false);
+  const [heroScrollRatio, setHeroScrollRatio] = useState(0);
+  const [transitionVeil, setTransitionVeil] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeLab, setActiveLab] = useState<LabProject | null>(null);
   const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
@@ -63,20 +67,18 @@ export function App() {
   const [sfxOn, setSfxOn] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [hotspotToast, setHotspotToast] = useState<string | null>(null);
-  const [portalFlash, setPortalFlash] = useState(false);
   const jazzWantedRef = React.useRef(true);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.style.setProperty('--accent', accentRgb);
     try {
       localStorage.setItem('ep_theme', theme);
     } catch {
       // ignore
     }
-  }, [theme, accentRgb]);
+  }, [theme]);
 
-  // Turn Lo-Fi Jazz on by default (with automatic unlock on first user interaction if browser blocks autoplay)
+  // Lo-Fi Jazz ON by default with seamless first-gesture unlock
   useEffect(() => {
     soundEngine.startJazz();
     const unlock = () => {
@@ -100,7 +102,7 @@ export function App() {
     };
   }, []);
 
-  // Live Singanallur / Coimbatore (IST) & SOC (UTC) telemetry clock
+  // Live Coimbatore IST & UTC clock
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
@@ -126,27 +128,34 @@ export function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Active nav section tracking + portal transition pulse between Hero and Cyber Land
+  // Scroll parallax, floating pill header state & smooth editorial chapter tracking
   useEffect(() => {
-    const sections = ['home', 'cyber-land', 'about', 'work', 'arsenal', 'coredump', 'contact'];
-    let lastInPortal = false;
-    const onScroll = () => {
-      const scrollY = window.scrollY;
-      const inPortal = scrollY > window.innerHeight * 0.35 && scrollY < window.innerHeight * 0.92;
-      if (inPortal !== lastInPortal) {
-        lastInPortal = inPortal;
-        setPortalFlash(inPortal);
-      }
+    const ids = NAV_ITEMS.map((item) => item.id);
+    let lastChapter = 'home';
 
-      const scrollPos = scrollY + 180;
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sections[i]);
-        if (el && el.offsetTop <= scrollPos) {
-          setActiveNav(sections[i]);
+    const onScroll = () => {
+      const y = window.scrollY;
+      const vh = window.innerHeight || 900;
+
+      setScrolledHeader(y > 40);
+      setHeroScrollRatio(Math.min(1, Math.max(0, y / (vh * 0.75))));
+
+      const probe = y + vh * 0.35;
+      let current = 'home';
+      for (let i = ids.length - 1; i >= 0; i--) {
+        const el = document.getElementById(ids[i]);
+        if (el && el.offsetTop <= probe) {
+          current = ids[i];
           break;
         }
       }
+
+      if (current !== lastChapter) {
+        lastChapter = current;
+        setActiveNav(current);
+      }
     };
+
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
@@ -184,10 +193,11 @@ export function App() {
     setTimeout(() => setHotspotToast(null), 3200);
   };
 
-  const scrollToSection = (id: string) => {
-    if (id === 'cyber-land') {
-      setPortalFlash(true);
-      setTimeout(() => setPortalFlash(false), 650);
+  const scrollToChapter = (id: string) => {
+    soundEngine.playClick();
+    if (id !== activeNav) {
+      setTransitionVeil(true);
+      setTimeout(() => setTransitionVeil(false), 520);
     }
     const el = document.getElementById(id);
     if (el) {
@@ -201,112 +211,86 @@ export function App() {
       : LAB_PROJECTS.filter((p) => p.category === selectedCategory);
 
   return (
-    <div className="app-shell">
+    <div className="editorial-shell">
       <CustomCursor />
 
-      {/* Unified GSAP Scroll-Driven 3D Stage: 3D Portrait (on load) -> Cyber Land SOC Island (on scroll) */}
-      <Unified3DStage
-        theme={theme}
-        accentRgb={accentRgb}
-        onInspectHotspot={handleHotspotInspect}
-      />
+      {/* Ambient radial gold glow + subtle SVG noise grain */}
+      <div className="ambient-gold-glow" aria-hidden="true" />
 
-      {/* Cinematic Portal Transition Overlay between Portrait & Cyber Land */}
+      {/* 6-Chapter 3D Stage */}
+      <Unified3DStage theme={theme} onInspectHotspot={handleHotspotInspect} />
+
+      {/* Luxury Editorial Chapter Transition Veil */}
       <AnimatePresence>
-        {portalFlash && (
+        {transitionVeil && (
           <motion.div
-            className="portal-transition-overlay"
+            className="editorial-transition-veil"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.32 }}
+            transition={{ duration: 0.35, ease: GRAND_EASE }}
             aria-hidden="true"
           >
-            <div className="portal-scan-ring" />
-            <span className="portal-label">ENTERING CYBER LAND // SOC COMMAND</span>
+            <div className="veil-rule" />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Pierre.io-inspired Top Telemetry Navbar */}
-      <header className="top-nav">
-        <nav className="nav-links" aria-label="Primary Navigation">
-          <ZoopText
-            active={activeNav === 'home'}
-            onClick={() => scrollToSection('home')}
-          >
-            Home
-          </ZoopText>
-          <ZoopText
-            active={activeNav === 'cyber-land'}
-            onClick={() => scrollToSection('cyber-land')}
-          >
-            Cyber Land
-          </ZoopText>
-          <ZoopText
-            active={activeNav === 'about'}
-            onClick={() => scrollToSection('about')}
-          >
-            Profile
-          </ZoopText>
-          <ZoopText
-            active={activeNav === 'work'}
-            onClick={() => scrollToSection('work')}
-          >
-            Work &amp; Labs
-          </ZoopText>
-          <ZoopText
-            active={activeNav === 'arsenal'}
-            onClick={() => scrollToSection('arsenal')}
-          >
-            Arsenal
-          </ZoopText>
-          <ZoopText
-            active={activeNav === 'coredump'}
-            onClick={() => scrollToSection('coredump')}
-          >
-            Core Dump
-          </ZoopText>
-          <ZoopText
-            active={activeNav === 'contact'}
-            onClick={() => scrollToSection('contact')}
-          >
-            Contact
-          </ZoopText>
-        </nav>
-
-        <div className="nav-telemetry">
-          <span className="telemetry-badge">
-            <span className="pulse-dot" />
-            INTERNSHIPS: OPEN
-          </span>
-          <span className="telemetry-clock">
-            CBE {istTime} IST → UTC {utcTime}
-          </span>
-        </div>
-
-        <div className="nav-actions">
+      {/* Floating Pill Header (Luxury Editorial Spec) */}
+      <header className="pill-header-wrap">
+        <div className={`floating-pill-header ${scrolledHeader ? 'is-scrolled' : ''}`}>
           <button
             type="button"
-            className="theme-toggle hoverable"
-            onClick={() => handleToggleTheme()}
+            className="brand-monogram hoverable"
+            onClick={() => scrollToChapter('home')}
             onMouseEnter={() => soundEngine.playHover()}
-            aria-label="Toggle Light and Dark Theme"
-            title={`Switch to ${theme === 'dark' ? 'Light Swiss-Grid' : 'Dark Cyber-World'} mode`}
           >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? 'GRID' : 'CYBER'}</span>
+            EPG<span className="gold-dot">.</span>
           </button>
 
-          <div className="nav-email-wrap">
-            <ZoopText href={`mailto:${PROFILE.email}`}>
-              {PROFILE.email}
-            </ZoopText>
+          <nav className="pill-nav-links" aria-label="Chapter Navigation">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`pill-nav-item hoverable ${isActive ? 'is-active' : ''}`}
+                  onClick={() => scrollToChapter(item.id)}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="activeNavUnderline"
+                      className="nav-gold-underline"
+                      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="pill-header-right">
+            <span className="pill-clock" title="Coimbatore IST to UTC">
+              CBE {istTime} · UTC {utcTime}
+            </span>
+            <button
+              type="button"
+              className="theme-pill-btn hoverable"
+              onClick={() => handleToggleTheme()}
+              onMouseEnter={() => soundEngine.playHover()}
+              aria-label="Toggle Light Cream and Dark Obsidian Theme"
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{theme === 'dark' ? 'PAPER' : 'OBSIDIAN'}</span>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* 3D Scene Hotspot Inspection Toast */}
+      {/* 3D Scene Hotspot Toast */}
       <AnimatePresence>
         {hotspotToast && (
           <motion.div
@@ -316,123 +300,106 @@ export function App() {
             exit={{ opacity: 0, y: -12 }}
           >
             <Sparkles size={14} />
-            <span>3D Inspect: {hotspotToast}</span>
+            <span>3D Inspect — {hotspotToast}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* === MAIN SCROLLABLE CONTENT === */}
-      <main className="main-content">
-        {/* STAGE 1 HERO: 3D PORTRAIT MODEL + YELLOW-ORANGE CURSOR LIGHT + INTRO + SCROLL PROMPT */}
-        <section id="home" className="hero-portrait-section">
-          <div className="hero-portrait-overlay">
-            <motion.p
-              className="hero-greeting"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.15 }}
-            >
-              Hello there — move your cursor to cast light,
-            </motion.p>
-
-            <motion.h1
-              className="hero-portrait-title"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.35 }}
-            >
-              I&apos;m <span className="warm-amber-text">{PROFILE.name}</span>.
-            </motion.h1>
-
-            <motion.p
-              className="hero-portrait-sub"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.55 }}
-            >
-              Cybersecurity student at{' '}
-              <strong>{PROFILE.education.institution}</strong> &amp; aspiring{' '}
-              <strong>Security Analyst</strong>. Open to internships.
-            </motion.p>
-
-            <motion.div
-              className="hero-portrait-actions"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.75 }}
-            >
+      {/* === SPACIOUS 7-CHAPTER EDITORIAL EXPERIENCE === */}
+      <main className="editorial-main">
+        {/* CHAPTER 1: 3D PORTRAIT OPENING (Steady 3D Model + Warm Natural Light + Subtle Cursor Glow) */}
+        <section id="home" className="chapter chapter-hero">
+          <motion.div
+            className="hero-editorial-block glass-card"
+            style={{
+              opacity: 1 - heroScrollRatio * 1.15,
+              transform: `translateY(${heroScrollRatio * 55}px) scale(${1 - heroScrollRatio * 0.08})`,
+            }}
+          >
+            <span className="editorial-kicker">HELLO THERE · SECURITY PORTFOLIO</span>
+            <h1 className="display-serif">
+              Ebenezer
+              <br />
+              <span className="gold-italic">Paul G.</span>
+            </h1>
+            <p className="editorial-lead">
+              Cybersecurity student &amp; aspiring <strong>Security Analyst</strong>. Move
+              your cursor to cast a gentle golden highlight, then scroll into{' '}
+              <em>Cyber Land</em>.
+            </p>
+            <div className="hero-actions-row">
               <button
                 type="button"
-                className="scroll-prompt-pill hoverable"
-                onClick={() => {
-                  soundEngine.playClick();
-                  scrollToSection('cyber-land');
-                }}
+                className="editorial-btn-primary hoverable"
+                onClick={() => scrollToChapter('cyber-land')}
                 onMouseEnter={() => soundEngine.playHover()}
               >
-                <span className="mouse-outline">
-                  <span className="mouse-wheel" />
-                </span>
-                <span>SCROLL TO ENTER CYBER LAND</span>
-                <ArrowDown size={14} />
+                <span>Enter Cyber Land</span>
+                <ArrowDown size={15} className="bounce-subtle" />
               </button>
-
               <button
                 type="button"
-                className={`btn-secondary hoverable ${jazzOn ? 'is-jazz-playing' : ''}`}
+                className="editorial-btn-ghost hoverable"
                 onClick={() => {
                   soundEngine.playClick();
                   handleToggleJazz();
                 }}
                 onMouseEnter={() => soundEngine.playHover()}
               >
-                <span>{jazzOn ? 'Pause Ambient Jazz' : 'Play Lo-Fi Jazz'}</span>
+                <span>{jazzOn ? 'Jazz: Playing' : 'Play Lo-Fi Jazz'}</span>
               </button>
-            </motion.div>
-          </div>
+            </div>
+          </motion.div>
         </section>
 
-        {/* STAGE 2: CYBER LAND TRANSITION PORTAL (3D HACKER SOC DESK ISLAND) */}
-        <section id="cyber-land" className="cyber-land-section">
-          <div className="cyber-land-card glass-card">
-            <div className="hero-pill">
-              <ShieldCheck size={14} />
-              <span>WELCOME TO CYBER LAND // SOC COMMAND ISLAND</span>
-            </div>
-
-            <h2>
-              Defending Networks, Hunting Packets &amp;{' '}
-              <span className="accent-text">Hardening Systems</span>.
+        {/* CHAPTER 2: CYBER LAND (Page 2 ends cleanly with Cyber Land + SOC Desk Island!) */}
+        <section id="cyber-land" className="chapter">
+          <motion.div
+            className="chapter-panel glass-card"
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          >
+            <span className="editorial-kicker">02 // CYBER LAND · WORKSTATION</span>
+            <h2 className="editorial-h2">
+              Command Desk &amp; <span className="gold-italic">Daily Ops</span>
             </h2>
-
-            <p className="hero-subtitle">
-              {PROFILE.tagline}
+            <p className="editorial-body">
+              Studying Cybersecurity at{' '}
+              <strong>{PROFILE.education.institution}</strong> from{' '}
+              <strong>
+                {PROFILE.location.neighborhood}, {PROFILE.location.city}
+              </strong>
+              . I operate a dual-boot workstation pairing{' '}
+              <strong>{PROFILE.osSetup.primary}</strong> for packet &amp; recon workflows
+              with <strong>{PROFILE.osSetup.secondary}</strong> for endpoint and event
+              telemetry.
             </p>
 
-            <div className="hero-meta-chips">
-              <span className="meta-chip">
-                <Cpu size={13} /> {PROFILE.osSetup.primary} + {PROFILE.osSetup.secondary}
-              </span>
-              <span className="meta-chip">
-                <GraduationCap size={13} /> {PROFILE.education.institution}
-              </span>
+            <div className="editorial-spec-grid">
+              <div>
+                <span className="micro-label">AVAILABILITY</span>
+                <p className="spec-val status-ok">Open to Internships &amp; SOC Roles</p>
+              </div>
+              <div>
+                <span className="micro-label">TIMEZONE</span>
+                <p className="spec-val">IST (Delhi UTC+5:30)</p>
+              </div>
+              <div>
+                <span className="micro-label">CERTIFICATIONS</span>
+                <p className="spec-val">Hands-On Lab Practitioner</p>
+              </div>
+              <div>
+                <span className="micro-label">ENVIRONMENT</span>
+                <p className="spec-val">Kali Hyprland · Windows</p>
+              </div>
             </div>
 
-            <div className="hero-cta-row">
+            <div className="hero-actions-row">
               <button
                 type="button"
-                className="btn-primary hoverable"
-                onClick={() => {
-                  soundEngine.playClick();
-                  scrollToSection('work');
-                }}
-                onMouseEnter={() => soundEngine.playHover()}
-              >
-                Explore Security Labs
-              </button>
-              <button
-                type="button"
-                className="btn-secondary hoverable"
+                className="editorial-btn-primary hoverable"
                 onClick={() => {
                   const next = !terminalOpen;
                   soundEngine.playDrawerToggle(next);
@@ -441,62 +408,72 @@ export function App() {
                 onMouseEnter={() => soundEngine.playHover()}
               >
                 <TerminalIcon size={15} />
-                <span>Launch Shell Drawer</span>
+                <span>Open Interactive Shell</span>
               </button>
-            </div>
-          </div>
-        </section>
-
-        {/* PROFILE & SECURITY FOCUS SECTION */}
-        <section id="about" className="content-section">
-          <div className="section-header">
-            <span className="section-kicker">01 // SECURITY PROFILE</span>
-            <h2>Hands-On Defense &amp; Offensive Craft</h2>
-            <p className="section-lead">
-              Studying Cybersecurity at{' '}
-              <strong>{PROFILE.education.institution}</strong> from{' '}
-              <strong>
-                {PROFILE.location.neighborhood}, {PROFILE.location.city}
-              </strong>
-              . Currently building deep practical skill across Blue Team monitoring,
-              network/Wi-Fi defense, DFIR, pentesting, and AppSec — actively seeking{' '}
-              <strong>Security Analyst / SOC internships</strong>.
-            </p>
-          </div>
-
-          <div className="focus-grid">
-            {PROFILE.focusAreas.map((area) => (
-              <motion.article
-                key={area.code}
-                className="glass-card focus-card hoverable"
-                whileHover={{ y: -4 }}
+              <button
+                type="button"
+                className="editorial-btn-ghost hoverable"
+                onClick={() => scrollToChapter('focus')}
                 onMouseEnter={() => soundEngine.playHover()}
               >
-                <span className="focus-code">{area.code}</span>
-                <h3>{area.title}</h3>
-                <p>{area.desc}</p>
-              </motion.article>
-            ))}
-          </div>
-
-          <div className="glass-card status-banner">
-            <div>
-              <span className="status-label">WORKSTATION &amp; CERTIFICATIONS</span>
-              <p>
-                <strong>OS Stack:</strong> {PROFILE.osSetup.primary} &amp;{' '}
-                {PROFILE.osSetup.secondary}. {PROFILE.certificationsNote}
-              </p>
+                <span>Next: Focus Areas</span>
+                <ArrowDown size={14} />
+              </button>
             </div>
-            <span className="availability-tag">● OPEN TO INTERNSHIPS</span>
-          </div>
+          </motion.div>
         </section>
 
-        {/* WORK & LABS SECTION (pierre.io-inspired list + cards) */}
-        <section id="work" className="content-section">
-          <div className="section-header">
-            <span className="section-kicker">02 // WORK &amp; SECURITY LABS</span>
-            <h2>Applied Case Studies &amp; Environments</h2>
-            <div className="filter-row">
+        {/* CHAPTER 3: SECURITY DOMAINS (Paired with 3D Gyroscopic Defense Lattice) */}
+        <section id="focus" className="chapter">
+          <motion.div
+            className="chapter-panel glass-card"
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          >
+            <span className="editorial-kicker">03 // TARGET SECURITY DOMAINS</span>
+            <h2 className="editorial-h2">
+              Five Disciplines of <span className="gold-italic">Defense</span>
+            </h2>
+            <p className="editorial-body">
+              Building well-rounded analytical instincts across detection, packet craft,
+              offensive testing, and application hardening.
+            </p>
+
+            <ol className="editorial-hairline-list">
+              {PROFILE.focusAreas.map((area) => (
+                <li
+                  key={area.code}
+                  className="hairline-row hoverable"
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  <span className="row-index">{area.code}</span>
+                  <div>
+                    <h3>{area.title}</h3>
+                    <p>{area.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </motion.div>
+        </section>
+
+        {/* CHAPTER 4: SELECTED LABS (Paired with 3D Floating Monolith Constellation) */}
+        <section id="labs" className="chapter">
+          <motion.div
+            className="chapter-panel glass-card"
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          >
+            <span className="editorial-kicker">04 // APPLIED LABS &amp; CASE STUDIES</span>
+            <h2 className="editorial-h2">
+              Hands-On <span className="gold-italic">Practice</span>
+            </h2>
+
+            <div className="editorial-filter-row">
               {[
                 'All',
                 'SOC / Blue Team',
@@ -507,7 +484,7 @@ export function App() {
                 <button
                   key={cat}
                   type="button"
-                  className={`filter-chip hoverable ${
+                  className={`editorial-chip hoverable ${
                     selectedCategory === cat ? 'is-selected' : ''
                   }`}
                   onClick={() => {
@@ -520,157 +497,158 @@ export function App() {
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="labs-grid">
-            {filteredLabs.map((lab) => (
-              <motion.article
-                key={lab.id}
-                layout
-                className="glass-card lab-card hoverable"
-                whileHover={{ y: -4 }}
-                onMouseEnter={() => soundEngine.playHover()}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveLab(lab);
-                }}
-              >
-                <div className="lab-card-top">
-                  <span className="lab-category">
-                    {lab.featured && <span className="featured-star">⚹ </span>}
-                    {lab.category}
-                  </span>
-                  <span className="lab-year">{lab.year}</span>
-                </div>
-                <h3>{lab.title}</h3>
-                <p>{lab.summary}</p>
-                <div className="stack-tags">
-                  {lab.stack.map((tech) => (
-                    <span key={tech} className="stack-tag">
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-                <span className="lab-cta">Inspect Case Study →</span>
-              </motion.article>
-            ))}
-          </div>
+            <div className="editorial-labs-list">
+              {filteredLabs.map((lab) => (
+                <article
+                  key={lab.id}
+                  className="editorial-lab-row hoverable"
+                  onMouseEnter={() => soundEngine.playHover()}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveLab(lab);
+                  }}
+                >
+                  <div className="lab-row-head">
+                    <span className="micro-label">{lab.category}</span>
+                    <ArrowUpRight size={15} className="row-arrow" />
+                  </div>
+                  <h3>{lab.title}</h3>
+                  <p>{lab.summary}</p>
+                </article>
+              ))}
+            </div>
+          </motion.div>
         </section>
 
-        {/* SECURITY ARSENAL SECTION (pierre.io Services-style matrix) */}
-        <section id="arsenal" className="content-section">
-          <div className="section-header">
-            <span className="section-kicker">03 // SECURITY ARSENAL</span>
-            <h2>Tools, Telemetry &amp; Languages</h2>
-            <p className="section-lead">
+        {/* CHAPTER 5: SECURITY ARSENAL (Paired with 3D Torus-Knot Matrix) */}
+        <section id="arsenal" className="chapter">
+          <motion.div
+            className="chapter-panel glass-card"
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          >
+            <span className="editorial-kicker">05 // SECURITY ARSENAL</span>
+            <h2 className="editorial-h2">
+              Tooling &amp; <span className="gold-italic">Languages</span>
+            </h2>
+            <p className="editorial-body arsenal-hover-caption">
               {hoveredTool
                 ? `${hoveredTool.name} — ${hoveredTool.role}`
-                : 'Hover any tool below to inspect how I apply it across SOC, network forensics, and pentesting workflows.'}
+                : 'Hover any tool to inspect how it fits into my triage, recon, or forensics workflow.'}
             </p>
-          </div>
 
-          <div className="arsenal-grid">
-            {SKILL_GROUPS.map((group) => (
-              <div key={group.category} className="glass-card arsenal-col">
-                <h3>{group.category}</h3>
-                <p className="arsenal-sub">{group.subtitle}</p>
-                <ul className="arsenal-list">
-                  {group.items.map((item) => (
-                    <li
-                      key={item.name}
-                      className="arsenal-item hoverable"
-                      onMouseEnter={() => {
-                        soundEngine.playHover();
-                        setHoveredTool(item);
-                      }}
-                      onMouseLeave={() => setHoveredTool(null)}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setHoveredTool(item);
-                      }}
-                    >
-                      <span className="arsenal-bullet">›</span>
-                      <span>{item.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+            <div className="editorial-arsenal-grid">
+              {SKILL_GROUPS.map((group) => (
+                <div key={group.category} className="arsenal-group-block">
+                  <span className="micro-label">{group.category}</span>
+                  <div className="arsenal-tags-wrap">
+                    {group.items.map((item) => (
+                      <button
+                        key={item.name}
+                        type="button"
+                        className="tool-pill hoverable"
+                        onMouseEnter={() => {
+                          soundEngine.playHover();
+                          setHoveredTool(item);
+                        }}
+                        onMouseLeave={() => setHoveredTool(null)}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setHoveredTool(item);
+                        }}
+                      >
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
         </section>
 
-        {/* CORE DUMP SECTION (pierre.io Core Dump reimagined as SOC & Security Notes) */}
-        <section id="coredump" className="content-section">
-          <div className="section-header">
-            <span className="section-kicker">04 // CORE DUMP</span>
-            <h2>Triage Playbooks &amp; Field Notes</h2>
-            <p className="section-lead">
-              Technical breakdowns on packet forensics, L1 SOC alert triage, Hyprland
-              security ergonomics, and scan detection signatures.
-            </p>
-          </div>
+        {/* CHAPTER 6: CORE DUMP (Paired with 3D Stacked Memory Slices) */}
+        <section id="coredump" className="chapter">
+          <motion.div
+            className="chapter-panel glass-card"
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          >
+            <span className="editorial-kicker">06 // CORE DUMP · FIELD NOTES</span>
+            <h2 className="editorial-h2">
+              Playbooks &amp; <span className="gold-italic">Observations</span>
+            </h2>
 
-          <div className="coredump-grid">
-            {CORE_DUMP_ENTRIES.map((entry) => (
-              <motion.article
-                key={entry.id}
-                className="glass-card coredump-card hoverable"
-                whileHover={{ y: -4 }}
-                onMouseEnter={() => soundEngine.playHover()}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveDump(entry);
-                }}
-              >
-                <div className="coredump-meta">
-                  <span className="coredump-code">{entry.code}</span>
-                  <span>{entry.readTime}</span>
-                </div>
-                <h3>{entry.title}</h3>
-                <p>{entry.excerpt}</p>
-                <div className="coredump-footer">
-                  <span className="stack-tag">{entry.tag}</span>
-                  <span className="lab-cta">Read Note →</span>
-                </div>
-              </motion.article>
-            ))}
-          </div>
+            <div className="editorial-labs-list">
+              {CORE_DUMP_ENTRIES.map((entry) => (
+                <article
+                  key={entry.id}
+                  className="editorial-lab-row hoverable"
+                  onMouseEnter={() => soundEngine.playHover()}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveDump(entry);
+                  }}
+                >
+                  <div className="lab-row-head">
+                    <span className="micro-label">{entry.code}</span>
+                    <span className="micro-label">{entry.readTime}</span>
+                  </div>
+                  <h3>{entry.title}</h3>
+                  <p>{entry.excerpt}</p>
+                </article>
+              ))}
+            </div>
+          </motion.div>
         </section>
 
-        {/* CONTACT SECTION */}
-        <section id="contact" className="content-section contact-section">
-          <div className="glass-card contact-card">
-            <span className="section-kicker">05 // ESTABLISH CONTACT</span>
-            <h2>Let&apos;s Connect for Security Internships &amp; Collaborations</h2>
-            <p>
+        {/* CHAPTER 7: CONTACT & EDITORIAL CLOSING */}
+        <section id="contact" className="chapter chapter-contact">
+          <motion.div
+            className="chapter-panel glass-card"
+            initial={{ opacity: 0, y: 32 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          >
+            <span className="editorial-kicker">07 // ESTABLISH CONTACT</span>
+            <h2 className="editorial-h2">
+              Available for <span className="gold-italic">Security Internships</span>
+            </h2>
+            <p className="editorial-body">
               Based in{' '}
               <strong>
                 {PROFILE.location.neighborhood}, {PROFILE.location.city}
               </strong>{' '}
-              ({PROFILE.location.tzLabel}). Open to SOC Analyst, Blue Team, Network
-              Security, and AppSec internships or entry-level opportunities.
+              ({PROFILE.location.tzLabel}). Always open to SOC Analyst, Blue Team,
+              Network Security, and AppSec conversations.
             </p>
 
-            <div className="contact-actions">
+            <div className="hero-actions-row">
               <button
                 type="button"
-                className="btn-primary hoverable"
+                className="editorial-btn-primary hoverable"
                 onClick={handleCopyEmail}
                 onMouseEnter={() => soundEngine.playHover()}
               >
                 {copiedEmail ? <Check size={15} /> : <Copy size={15} />}
-                <span>{copiedEmail ? 'Email Copied!' : PROFILE.email}</span>
+                <span>{copiedEmail ? 'Email Copied' : PROFILE.email}</span>
               </button>
 
               <a
                 href={PROFILE.github}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-secondary hoverable"
+                className="editorial-btn-ghost hoverable"
                 onClick={() => soundEngine.playClick()}
                 onMouseEnter={() => soundEngine.playHover()}
               >
-                <span>GitHub (@{PROFILE.handle})</span>
+                <span>GitHub</span>
                 <ExternalLink size={14} />
               </a>
 
@@ -678,7 +656,7 @@ export function App() {
                 href={PROFILE.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-secondary hoverable"
+                className="editorial-btn-ghost hoverable"
                 onClick={() => soundEngine.playClick()}
                 onMouseEnter={() => soundEngine.playHover()}
               >
@@ -687,14 +665,18 @@ export function App() {
               </a>
             </div>
 
-            <div className="contact-location-line">
-              <MapPin size={14} />
+            <div className="contact-meta-foot">
               <span>
-                {PROFILE.location.neighborhood}, {PROFILE.location.city} ·{' '}
-                {PROFILE.education.institution}
+                <MapPin size={13} /> {PROFILE.location.neighborhood}, {PROFILE.location.city}
+              </span>
+              <span>
+                <GraduationCap size={13} /> {PROFILE.education.institution}
+              </span>
+              <span>
+                <Cpu size={13} /> {PROFILE.osSetup.primary}
               </span>
             </div>
-          </div>
+          </motion.div>
         </section>
       </main>
 
@@ -710,9 +692,10 @@ export function App() {
           >
             <motion.div
               className="modal-panel glass-card"
-              initial={{ scale: 0.94, opacity: 0, y: 16 }}
+              initial={{ scale: 0.95, opacity: 0, y: 16 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.94, opacity: 0, y: 16 }}
+              exit={{ scale: 0.95, opacity: 0, y: 16 }}
+              transition={{ duration: 0.4, ease: GRAND_EASE }}
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -726,20 +709,20 @@ export function App() {
               >
                 <X size={18} />
               </button>
-              <span className="section-kicker">
+              <span className="editorial-kicker">
                 {activeLab.category} · {activeLab.year}
               </span>
-              <h3>{activeLab.title}</h3>
+              <h3 className="modal-serif-title">{activeLab.title}</h3>
               <p className="modal-summary">{activeLab.summary}</p>
-              <h4>Key Engineering &amp; Analyst Takeaways</h4>
+              <h4>Key Takeaways</h4>
               <ul className="modal-list">
                 {activeLab.highlights.map((h, i) => (
                   <li key={i}>{h}</li>
                 ))}
               </ul>
-              <div className="stack-tags">
+              <div className="arsenal-tags-wrap">
                 {activeLab.stack.map((tech) => (
-                  <span key={tech} className="stack-tag">
+                  <span key={tech} className="tool-pill">
                     {tech}
                   </span>
                 ))}
@@ -761,9 +744,10 @@ export function App() {
           >
             <motion.div
               className="modal-panel glass-card"
-              initial={{ scale: 0.94, opacity: 0, y: 16 }}
+              initial={{ scale: 0.95, opacity: 0, y: 16 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.94, opacity: 0, y: 16 }}
+              exit={{ scale: 0.95, opacity: 0, y: 16 }}
+              transition={{ duration: 0.4, ease: GRAND_EASE }}
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -777,16 +761,16 @@ export function App() {
               >
                 <X size={18} />
               </button>
-              <span className="section-kicker">
+              <span className="editorial-kicker">
                 {activeDump.code} · {activeDump.readTime}
               </span>
-              <h3>{activeDump.title}</h3>
+              <h3 className="modal-serif-title">{activeDump.title}</h3>
               <div className="modal-prose">
                 {activeDump.content.map((para, i) => (
                   <p key={i}>{para}</p>
                 ))}
               </div>
-              <h4>Sample Analyst Commands</h4>
+              <h4>Analyst Commands</h4>
               <div className="modal-code-box">
                 {activeDump.commands.map((c, i) => (
                   <code key={i}>$ {c}</code>
