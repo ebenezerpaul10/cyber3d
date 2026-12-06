@@ -26,7 +26,7 @@ function rgbStringToHex(rgb: string): string {
 }
 
 function useGlobalPointer() {
-  const pointerRef = useRef({ x: 0.15, y: 0.1 });
+  const pointerRef = useRef({ x: 0.1, y: 0.05 });
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -38,27 +38,26 @@ function useGlobalPointer() {
   return pointerRef;
 }
 
-// === STAGE 1: EBENEZER 3D SCULPTED PORTRAIT MODEL WITH CURSOR-DRIVEN YELLOW-ORANGISH LIGHT ===
+// === STAGE 1: STEADY 3D SCULPTED PORTRAIT WITH CURSOR-DRIVEN YELLOW-ORANGE GLOW + PORTAL RING ===
 const Portrait3DStage: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-}> = ({ scrollRef, pointerRef }) => {
+  accentHex: string;
+}> = ({ scrollRef, pointerRef, accentHex }) => {
   const groupRef = useRef<THREE.Group>(null);
   const meshMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const cursorWarmLightRef = useRef<THREE.PointLight>(null);
   const cursorSpotLightRef = useRef<THREE.SpotLight>(null);
   const spotTarget = useMemo(() => new THREE.Object3D(), []);
-  const leftEyeGlintRef = useRef<THREE.Mesh>(null);
-  const rightEyeGlintRef = useRef<THREE.Mesh>(null);
-  const haloRef = useRef<THREE.Mesh>(null);
+  const portalRingRef = useRef<THREE.Mesh>(null);
+  const outerPortalRingRef = useRef<THREE.Mesh>(null);
 
   const [albedoTex, depthTex, normalTex] = useMemo(() => {
     const loader = new THREE.TextureLoader();
-    const base = import.meta.env.BASE_URL || './';
-    const albedo = loader.load(`${base}portrait/albedo.png`);
+    const albedo = loader.load('./portrait/albedo.png');
     albedo.colorSpace = THREE.SRGBColorSpace;
-    const depth = loader.load(`${base}portrait/depth.png`);
-    const normal = loader.load(`${base}portrait/normal.png`);
+    const depth = loader.load('./portrait/depth.png');
+    const normal = loader.load('./portrait/normal.png');
     return [albedo, depth, normal];
   }, []);
 
@@ -70,36 +69,26 @@ const Portrait3DStage: React.FC<{
     };
   }, [scene, spotTarget]);
 
+  const warmColor = useMemo(() => new THREE.Color('#ff9d2e'), []);
+  const cyberColor = useMemo(() => new THREE.Color(accentHex), [accentHex]);
+
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     const p = scrollRef.current; // 0..1
     const px = pointerRef.current.x;
     const py = pointerRef.current.y;
 
-    // Smooth fade-out & ascend transition between scroll 0.04 -> 0.22
-    const fade = 1 - THREE.MathUtils.smoothstep(p, 0.04, 0.21);
+    // Portal warp transition across scroll 0.03 -> 0.18
+    const warp = THREE.MathUtils.smoothstep(p, 0.03, 0.18);
+    const fade = 1 - warp;
     const visible = fade > 0.01;
 
     if (groupRef.current) {
       groupRef.current.visible = visible;
-      // 3D head/bust follows cursor smoothly + drifts up/away on scroll into Cyber Land
-      const targetRotY = px * 0.34;
-      const targetRotX = -py * 0.2;
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(
-        groupRef.current.rotation.y,
-        targetRotY,
-        0.08
-      );
-      groupRef.current.rotation.x = THREE.MathUtils.lerp(
-        groupRef.current.rotation.x,
-        targetRotX,
-        0.08
-      );
-      groupRef.current.position.x = 0.62;
-      groupRef.current.position.y =
-        -0.36 + Math.sin(t * 1.35) * 0.025 + (1 - fade) * 2.1;
-      groupRef.current.position.z = -(1 - fade) * 3.4;
-      const sc = 0.88 * (1 - (1 - fade) * 0.38);
+      // Model stays steady & professional (no goofy cursor rotation/head tilt!)
+      groupRef.current.rotation.set(0, 0, 0);
+      groupRef.current.position.set(0.62, -0.34, -warp * 2.2);
+      const sc = 0.88 * (1 - warp * 0.25);
       groupRef.current.scale.set(sc, sc, sc);
     }
 
@@ -107,117 +96,124 @@ const Portrait3DStage: React.FC<{
       meshMatRef.current.opacity = fade;
     }
 
-    // Yellow-orangish cursor-following light falling directly across the 3D sculpted portrait
+    // ONLY the yellow-orangish glow / light moves with the cursor across the steady 3D model
     if (cursorWarmLightRef.current) {
-      cursorWarmLightRef.current.intensity = (6.8 + Math.sin(t * 2) * 0.3) * fade;
+      cursorWarmLightRef.current.intensity = (6.5 + Math.sin(t * 2) * 0.25) * fade;
       cursorWarmLightRef.current.position.x = THREE.MathUtils.lerp(
         cursorWarmLightRef.current.position.x,
-        px * 2.8,
-        0.12
+        0.62 + px * 2.6,
+        0.14
       );
       cursorWarmLightRef.current.position.y = THREE.MathUtils.lerp(
         cursorWarmLightRef.current.position.y,
-        0.2 + py * 1.9,
-        0.12
+        0.15 + py * 1.8,
+        0.14
       );
-      cursorWarmLightRef.current.position.z = 2.35;
+      cursorWarmLightRef.current.position.z = 2.25;
     }
 
     if (cursorSpotLightRef.current) {
-      cursorSpotLightRef.current.intensity = 16 * fade;
+      cursorSpotLightRef.current.intensity = 15 * fade;
       cursorSpotLightRef.current.position.x = THREE.MathUtils.lerp(
         cursorSpotLightRef.current.position.x,
-        px * 3.4,
-        0.1
+        0.62 + px * 3.0,
+        0.12
       );
       cursorSpotLightRef.current.position.y = THREE.MathUtils.lerp(
         cursorSpotLightRef.current.position.y,
-        0.6 + py * 2.2,
-        0.1
+        0.4 + py * 2.0,
+        0.12
       );
-      spotTarget.position.set(px * 0.28, 0.1 + py * 0.22, 0.18);
+      spotTarget.position.set(0.62 + px * 0.35, 0.05 + py * 0.25, 0.15);
     }
 
-    // Subtle specular eye catchlights tracking cursor over Ebenezer's exact eye positions
-    if (leftEyeGlintRef.current && rightEyeGlintRef.current) {
-      const gx = px * 0.016;
-      const gy = py * 0.01;
-      leftEyeGlintRef.current.position.set(-0.27 + gx, 0.295 + gy, 0.31);
-      rightEyeGlintRef.current.position.set(0.265 + gx, 0.298 + gy, 0.31);
+    // Expanding Portal Rings during transition into Cyber Land
+    if (portalRingRef.current) {
+      portalRingRef.current.rotation.z = t * 0.22 + warp * 2.5;
+      const portalScale = 1 + warp * 2.6;
+      portalRingRef.current.scale.set(portalScale, portalScale, 1);
+      const mat = portalRingRef.current.material as THREE.MeshStandardMaterial;
+      mat.color.lerpColors(warmColor, cyberColor, warp);
+      mat.emissive.lerpColors(warmColor, cyberColor, warp);
+      mat.opacity = 0.65 * fade;
     }
 
-    if (haloRef.current) {
-      haloRef.current.rotation.z = t * 0.22;
-      const mat = haloRef.current.material as THREE.MeshStandardMaterial;
-      mat.opacity = 0.62 * fade;
+    if (outerPortalRingRef.current) {
+      outerPortalRingRef.current.visible = warp > 0.02 && warp < 0.98;
+      outerPortalRingRef.current.rotation.z = -t * 0.6 - warp * 3.0;
+      const oScale = 0.8 + warp * 3.4;
+      outerPortalRingRef.current.scale.set(oScale, oScale, 1);
+      const mat = outerPortalRingRef.current.material as THREE.MeshStandardMaterial;
+      mat.opacity = Math.sin(warp * Math.PI) * 0.8;
     }
   });
 
   return (
     <group>
-      {/* Low moody base fill so the yellow-orange cursor light sculpts dramatic 3D contrast */}
-      <ambientLight intensity={0.42} color="#cbd5e1" />
-      <pointLight position={[-3.2, 1.4, -1.2]} intensity={2.1} color="#ff9d2e" distance={9} />
-      <pointLight position={[3.0, -0.6, -1.2]} intensity={1.4} color="#ffb74d" distance={9} />
+      <ambientLight intensity={0.48} color="#cbd5e1" />
+      <pointLight position={[-2.6, 1.4, -1.0]} intensity={1.8} color="#ff9d2e" distance={9} />
+      <pointLight position={[3.2, -0.5, -1.0]} intensity={1.3} color="#ffb74d" distance={9} />
 
-      {/* Dynamic Yellow-Orangish Light Following the Cursor */}
+      {/* Yellow-Orangish Light Following the Cursor */}
       <pointLight
         ref={cursorWarmLightRef}
-        position={[0.4, 0.4, 2.35]}
-        intensity={6.8}
+        position={[0.8, 0.3, 2.25]}
+        intensity={6.5}
         color="#ffa726"
         distance={8.5}
         decay={1.4}
       />
       <spotLight
         ref={cursorSpotLightRef}
-        position={[0.4, 0.8, 3.4]}
+        position={[0.8, 0.6, 3.4]}
         target={spotTarget}
-        angle={0.58}
-        penumbra={0.82}
-        intensity={16}
+        angle={0.55}
+        penumbra={0.85}
+        intensity={15}
         color="#ffbe44"
         distance={10}
       />
 
-      <group ref={groupRef} position={[0.62, -0.36, 0]} scale={[0.88, 0.88, 0.88]}>
-        {/* Subdivided 256x256 3D Portrait Mesh driven by sculpted depth + normal maps */}
+      <group ref={groupRef} position={[0.62, -0.34, 0]} scale={[0.88, 0.88, 0.88]}>
+        {/* Gentle, accurate 3D relief (no pointy nose distortion) */}
         <mesh castShadow receiveShadow>
-          <planeGeometry args={[3.35, 3.35, 256, 256]} />
+          <planeGeometry args={[3.35, 3.35, 224, 224]} />
           <meshStandardMaterial
             ref={meshMatRef}
             map={albedoTex}
             displacementMap={depthTex}
-            displacementScale={0.56}
-            displacementBias={-0.16}
+            displacementScale={0.14}
+            displacementBias={-0.05}
             normalMap={normalTex}
-            normalScale={new THREE.Vector2(1.35, 1.35)}
-            roughness={0.52}
-            metalness={0.08}
+            normalScale={new THREE.Vector2(0.85, 0.85)}
+            roughness={0.55}
+            metalness={0.06}
             transparent
-            alphaTest={0.05}
+            alphaTest={0.06}
           />
         </mesh>
 
-        {/* Subtle warm-amber cursor-reactive eye catchlights */}
-        <mesh ref={leftEyeGlintRef} position={[-0.27, 0.295, 0.31]}>
-          <sphereGeometry args={[0.0055, 10, 10]} />
-          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.38} />
-        </mesh>
-        <mesh ref={rightEyeGlintRef} position={[0.265, 0.298, 0.31]}>
-          <sphereGeometry args={[0.0055, 10, 10]} />
-          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.38} />
-        </mesh>
-
-        {/* Subtle golden-orange rim halo behind portrait */}
-        <mesh ref={haloRef} position={[0, 0.15, -0.35]}>
-          <torusGeometry args={[1.45, 0.011, 12, 80]} />
+        {/* Golden-to-Cyber Portal Ring */}
+        <mesh ref={portalRingRef} position={[0, 0.15, -0.35]}>
+          <torusGeometry args={[1.44, 0.012, 12, 80]} />
           <meshStandardMaterial
             color="#ff9d2e"
             emissive="#ff8c1a"
             emissiveIntensity={1.35}
             transparent
-            opacity={0.62}
+            opacity={0.65}
+          />
+        </mesh>
+
+        {/* Secondary Warp Ring visible during scroll portal transition */}
+        <mesh ref={outerPortalRingRef} position={[0, 0.15, -0.15]} visible={false}>
+          <torusGeometry args={[1.65, 0.018, 12, 80]} />
+          <meshStandardMaterial
+            color={accentHex}
+            emissive={accentHex}
+            emissiveIntensity={1.6}
+            transparent
+            opacity={0}
           />
         </mesh>
       </group>
@@ -225,7 +221,7 @@ const Portrait3DStage: React.FC<{
   );
 };
 
-// === STAGE 2: CYBER LAND (3D HACKER SOC DESK ISLAND) ===
+// === STAGE 2: CYBER LAND (ORIGINAL SCALE & FRAMING!) ===
 function useTerminalScreenTexture(accentHex: string) {
   const { canvas, texture } = useMemo(() => {
     const c = document.createElement('canvas');
@@ -398,24 +394,19 @@ const CyberLandStage: React.FC<{
     const t = clock.getElapsedTime();
     const p = scrollRef.current;
 
-    // Cyber Land enters smoothly between scroll 0.08 -> 0.24
-    const enter = THREE.MathUtils.smoothstep(p, 0.08, 0.24);
+    // Cyber Land materializes across scroll 0.08 -> 0.22 at full original scale (1.0!)
+    const enter = THREE.MathUtils.smoothstep(p, 0.08, 0.22);
     const active = enter > 0.01;
 
     if (rootRef.current) {
       rootRef.current.visible = active;
-      rootRef.current.position.x = THREE.MathUtils.lerp(0.85, 0.25, THREE.MathUtils.smoothstep(p, 0.2, 0.75));
-      rootRef.current.position.y = THREE.MathUtils.lerp(-3.8, -0.1, enter);
-      rootRef.current.position.z = THREE.MathUtils.lerp(-6.0, 0, enter);
-      const sc = THREE.MathUtils.lerp(0.45, 0.72, enter);
+      rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.4, 0, enter), THREE.MathUtils.lerp(-4.5, 0, enter));
+      const sc = THREE.MathUtils.lerp(0.5, 1.0, enter);
       rootRef.current.scale.set(sc, sc, sc);
-      rootRef.current.rotation.y =
-        (p - 0.22) * Math.PI * 1.1 + pointerRef.current.x * 0.22;
-      rootRef.current.rotation.x = pointerRef.current.y * 0.08;
     }
 
     if (groupRef.current) {
-      groupRef.current.rotation.y = Math.sin(t * 0.25) * 0.06;
+      groupRef.current.rotation.y = Math.sin(t * 0.25) * 0.07 + pointerRef.current.x * 0.05;
     }
     if (orbitRingRef.current) {
       orbitRingRef.current.rotation.z = t * 0.35;
@@ -436,13 +427,13 @@ const CyberLandStage: React.FC<{
 
   return (
     <group ref={rootRef}>
-      <ambientLight intensity={isDark ? 0.55 : 0.95} />
-      <directionalLight position={[6, 10, 6]} intensity={isDark ? 1.25 : 1.5} />
+      <ambientLight intensity={isDark ? 0.58 : 1.0} />
+      <directionalLight position={[6, 10, 6]} intensity={isDark ? 1.3 : 1.55} />
       <pointLight position={[-3.5, 3.5, 2.5]} intensity={1.8} color={accentHex} distance={12} />
       <pointLight position={[3.2, 2.2, -2.2]} intensity={1.1} color="#38bdf8" distance={10} />
 
-      <Float speed={1.4} rotationIntensity={0.06} floatIntensity={0.28}>
-        <group ref={groupRef} position={[0, -0.3, 0]}>
+      <Float speed={1.4} rotationIntensity={0.07} floatIntensity={0.32}>
+        <group ref={groupRef} position={[0, -0.35, 0]}>
           {/* Floating Cyber Island Base */}
           <mesh position={[0, 0, 0]} receiveShadow castShadow>
             <cylinderGeometry args={[2.95, 2.7, 0.32, 8]} />
@@ -690,6 +681,55 @@ const CyberLandStage: React.FC<{
   );
 };
 
+// === CINEMATIC CAMERA RIG: PORTRAIT VIEW -> PORTAL DIVE -> ORIGINAL CYBER LAND FRAMING ===
+const CameraRig: React.FC<{
+  scrollRef: React.MutableRefObject<number>;
+  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
+}> = ({ scrollRef, pointerRef }) => {
+  const { camera } = useThree();
+  const lookTarget = useMemo(() => new THREE.Vector3(0, 0, 0), []);
+
+  useFrame(() => {
+    const p = scrollRef.current;
+    const px = pointerRef.current.x;
+    const py = pointerRef.current.y;
+
+    // 0 -> 0.18: Portrait Stage transitioning through portal into Cyber Land
+    const landBlend = THREE.MathUtils.smoothstep(p, 0.06, 0.22);
+    // Portal dive dip around p=0.11 for dramatic transition motion
+    const divePulse = Math.sin(THREE.MathUtils.clamp((p - 0.04) / 0.16, 0, 1) * Math.PI);
+
+    // Original Cyber Land orbit calculation (matches initial Cyber Land size & distance!)
+    const landProgress = THREE.MathUtils.clamp((p - 0.18) / 0.82, 0, 1);
+    const orbitAngle = landProgress * Math.PI * 1.15 - 0.32 + px * 0.22;
+    const landRadius = 7.25 - Math.sin(landProgress * Math.PI) * 1.0;
+    const landCamX = Math.sin(orbitAngle) * landRadius;
+    const landCamZ = Math.cos(orbitAngle) * landRadius;
+    const landCamY = 3.05 - landProgress * 0.6 + py * 0.35;
+
+    // Portrait camera position
+    const portCamX = 0;
+    const portCamY = 0.08;
+    const portCamZ = 4.35 - divePulse * 1.6;
+
+    const targetX = THREE.MathUtils.lerp(portCamX, landCamX, landBlend);
+    const targetY = THREE.MathUtils.lerp(portCamY, landCamY, landBlend);
+    const targetZ = THREE.MathUtils.lerp(portCamZ, landCamZ, landBlend);
+
+    camera.position.x += (targetX - camera.position.x) * 0.08;
+    camera.position.y += (targetY - camera.position.y) * 0.08;
+    camera.position.z += (targetZ - camera.position.z) * 0.08;
+
+    const landLookX = THREE.MathUtils.lerp(-1.15, 0, Math.min(1, landProgress * 3));
+    const lookX = THREE.MathUtils.lerp(0, landLookX, landBlend);
+    const lookY = THREE.MathUtils.lerp(0, 0.55, landBlend);
+    lookTarget.set(lookX, lookY, 0);
+    camera.lookAt(lookTarget);
+  });
+
+  return null;
+};
+
 export const Unified3DStage: React.FC<Unified3DStageProps> = ({
   theme,
   accentRgb,
@@ -719,10 +759,15 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
       <Canvas
         shadows
         dpr={[1, 1.75]}
-        camera={{ position: [0, 0.12, 4.35], fov: 40 }}
+        camera={{ position: [0, 0.08, 4.35], fov: 42 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <Portrait3DStage scrollRef={scrollProgressRef} pointerRef={pointerRef} />
+        <CameraRig scrollRef={scrollProgressRef} pointerRef={pointerRef} />
+        <Portrait3DStage
+          scrollRef={scrollProgressRef}
+          pointerRef={pointerRef}
+          accentHex={accentHex}
+        />
         <CyberLandStage
           theme={theme}
           accentHex={accentHex}
@@ -736,7 +781,7 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
           size={1.8}
           speed={0.3}
           color="#ffb74d"
-          opacity={0.45}
+          opacity={0.4}
         />
       </Canvas>
     </div>

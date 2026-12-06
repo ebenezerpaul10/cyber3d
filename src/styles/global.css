@@ -295,6 +295,58 @@ body {
   pointer-events: auto;
 }
 
+/* Cinematic Portal Transition Overlay */
+.portal-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: radial-gradient(
+    circle at center,
+    rgba(var(--accent), 0.14) 0%,
+    rgba(255, 167, 38, 0.08) 38%,
+    rgba(8, 11, 18, 0.52) 100%
+  );
+  backdrop-filter: blur(3px);
+}
+
+.portal-scan-ring {
+  width: 140px;
+  height: 140px;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--accent));
+  box-shadow: 0 0 36px rgba(var(--accent), 0.45);
+  animation: portalPulse 0.7s ease-out infinite alternate;
+}
+
+@keyframes portalPulse {
+  from {
+    transform: scale(0.85);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+.portal-label {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgb(var(--accent));
+  background: rgba(8, 11, 18, 0.78);
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--accent), 0.45);
+}
+
 /* Stage 1 Hero: Stephane Willems-inspired Portrait Overlay (leaves center open for 3D model) */
 .hero-portrait-section {
   min-height: 100vh;

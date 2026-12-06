@@ -59,10 +59,12 @@ export function App() {
   const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
   const [hoveredTool, setHoveredTool] = useState<{ name: string; role: string } | null>(null);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [jazzOn, setJazzOn] = useState(false);
+  const [jazzOn, setJazzOn] = useState(true);
   const [sfxOn, setSfxOn] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [hotspotToast, setHotspotToast] = useState<string | null>(null);
+  const [portalFlash, setPortalFlash] = useState(false);
+  const jazzWantedRef = React.useRef(true);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -73,6 +75,30 @@ export function App() {
       // ignore
     }
   }, [theme, accentRgb]);
+
+  // Turn Lo-Fi Jazz on by default (with automatic unlock on first user interaction if browser blocks autoplay)
+  useEffect(() => {
+    soundEngine.startJazz();
+    const unlock = () => {
+      if (jazzWantedRef.current) {
+        soundEngine.resumeIfUnlocked();
+        if (!soundEngine.isJazzEnabled()) {
+          soundEngine.startJazz();
+        }
+      }
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('wheel', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    window.addEventListener('wheel', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('wheel', unlock);
+    };
+  }, []);
 
   // Live Singanallur / Coimbatore (IST) & SOC (UTC) telemetry clock
   useEffect(() => {
@@ -100,11 +126,19 @@ export function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Active nav section tracking on scroll
+  // Active nav section tracking + portal transition pulse between Hero and Cyber Land
   useEffect(() => {
     const sections = ['home', 'cyber-land', 'about', 'work', 'arsenal', 'coredump', 'contact'];
+    let lastInPortal = false;
     const onScroll = () => {
-      const scrollPos = window.scrollY + 180;
+      const scrollY = window.scrollY;
+      const inPortal = scrollY > window.innerHeight * 0.35 && scrollY < window.innerHeight * 0.92;
+      if (inPortal !== lastInPortal) {
+        lastInPortal = inPortal;
+        setPortalFlash(inPortal);
+      }
+
+      const scrollPos = scrollY + 180;
       for (let i = sections.length - 1; i >= 0; i--) {
         const el = document.getElementById(sections[i]);
         if (el && el.offsetTop <= scrollPos) {
@@ -124,6 +158,7 @@ export function App() {
 
   const handleToggleJazz = () => {
     const next = soundEngine.toggleJazz();
+    jazzWantedRef.current = next;
     setJazzOn(next);
   };
 
@@ -150,6 +185,10 @@ export function App() {
   };
 
   const scrollToSection = (id: string) => {
+    if (id === 'cyber-land') {
+      setPortalFlash(true);
+      setTimeout(() => setPortalFlash(false), 650);
+    }
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -171,6 +210,23 @@ export function App() {
         accentRgb={accentRgb}
         onInspectHotspot={handleHotspotInspect}
       />
+
+      {/* Cinematic Portal Transition Overlay between Portrait & Cyber Land */}
+      <AnimatePresence>
+        {portalFlash && (
+          <motion.div
+            className="portal-transition-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.32 }}
+            aria-hidden="true"
+          >
+            <div className="portal-scan-ring" />
+            <span className="portal-label">ENTERING CYBER LAND // SOC COMMAND</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Pierre.io-inspired Top Telemetry Navbar */}
       <header className="top-nav">

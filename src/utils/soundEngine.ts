@@ -21,7 +21,7 @@ class SoundEngine {
       this.masterGain.connect(this.ctx.destination);
 
       this.jazzGain = this.ctx.createGain();
-      this.jazzGain.gain.value = 0.09; // Low-volume background jazz
+      this.jazzGain.gain.value = 0.19; // Pleasant low-medium background jazz volume
       this.jazzGain.connect(this.masterGain);
     }
     if (this.ctx.state === 'suspended') {
@@ -140,6 +140,12 @@ class SoundEngine {
     }
   }
 
+  public resumeIfUnlocked() {
+    if (this.ctx && this.ctx.state === 'suspended' && this.jazzEnabled) {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   public startJazz() {
     const ctx = this.ensureContext();
     if (!ctx || !this.jazzGain || this.jazzEnabled) return;
@@ -155,6 +161,7 @@ class SoundEngine {
 
     const playBar = () => {
       if (!this.jazzEnabled || !this.ctx || !this.jazzGain) return;
+      if (this.ctx.state === 'suspended') return;
       const now = this.ctx.currentTime;
       const chord = progression[this.chordIndex % progression.length];
       this.chordIndex++;
