@@ -295,7 +295,129 @@ body {
   pointer-events: auto;
 }
 
-/* Hero Section */
+/* Stage 1 Hero: Stephane Willems-inspired Portrait Overlay (leaves center open for 3D model) */
+.hero-portrait-section {
+  min-height: 100vh;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 5.5rem 2rem 5.25rem;
+  pointer-events: none;
+}
+
+.hero-portrait-overlay {
+  max-width: 540px;
+  padding: 1.5rem 1.85rem;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(8, 11, 18, 0.78), rgba(8, 11, 18, 0.42));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 167, 38, 0.28);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme='light'] .hero-portrait-overlay {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.56));
+  border-color: rgba(255, 145, 0, 0.35);
+}
+
+.hero-greeting {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  color: #ffb74d;
+}
+
+html[data-theme='light'] .hero-greeting {
+  color: #c25e00;
+}
+
+.hero-portrait-title {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 4vw, 3.2rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.warm-amber-text {
+  background: linear-gradient(120deg, #ffd54f 0%, #ffa726 55%, #ff7043 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-theme='light'] .warm-amber-text {
+  background: linear-gradient(120deg, #d97706 0%, #ea580c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-portrait-sub {
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.hero-portrait-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.scroll-prompt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.68rem 1.15rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffb74d, #ff8a00);
+  color: #090b10;
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  box-shadow: 0 10px 28px rgba(255, 152, 0, 0.28);
+  transition: transform 0.2s ease;
+}
+
+.scroll-prompt-pill:hover {
+  transform: translateY(-2px);
+}
+
+/* Stage 2: Cyber Land Portal Section */
+.cyber-land-section {
+  min-height: 85vh;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 5.5rem 2rem 3rem;
+  pointer-events: none;
+}
+
+.cyber-land-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 1.9rem 2rem;
+}
+
+.cyber-land-card h2 {
+  margin: 0 0 0.85rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.2vw, 2.6rem);
+  line-height: 1.1;
+}
+
+/* Hero Section (legacy/shared tokens) */
 .hero-section {
   min-height: 100vh;
   max-width: 1240px;

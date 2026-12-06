@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Float, Sparkles, ContactShadows, Html } from '@react-three/drei';
+import { ContactShadows, Float, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -8,7 +8,7 @@ import { soundEngine } from '../utils/soundEngine';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface HackerSocIslandProps {
+interface Unified3DStageProps {
   theme: 'light' | 'dark';
   accentRgb: string;
   onInspectHotspot?: (label: string) => void;
@@ -25,7 +25,208 @@ function rgbStringToHex(rgb: string): string {
   );
 }
 
-// Procedural animated CanvasTexture for left monitor (Kali Linux + Hyprland tiled terminals)
+function useGlobalPointer() {
+  const pointerRef = useRef({ x: 0.15, y: 0.1 });
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerRef.current.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    };
+    window.addEventListener('mousemove', onMove, { passive: true });
+    return () => window.removeEventListener('mousemove', onMove);
+  }, []);
+  return pointerRef;
+}
+
+// === STAGE 1: EBENEZER 3D SCULPTED PORTRAIT MODEL WITH CURSOR-DRIVEN YELLOW-ORANGISH LIGHT ===
+const Portrait3DStage: React.FC<{
+  scrollRef: React.MutableRefObject<number>;
+  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
+}> = ({ scrollRef, pointerRef }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  const meshMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const cursorWarmLightRef = useRef<THREE.PointLight>(null);
+  const cursorSpotLightRef = useRef<THREE.SpotLight>(null);
+  const spotTarget = useMemo(() => new THREE.Object3D(), []);
+  const leftEyeGlintRef = useRef<THREE.Mesh>(null);
+  const rightEyeGlintRef = useRef<THREE.Mesh>(null);
+  const haloRef = useRef<THREE.Mesh>(null);
+
+  const [albedoTex, depthTex, normalTex] = useMemo(() => {
+    const loader = new THREE.TextureLoader();
+    const base = import.meta.env.BASE_URL || './';
+    const albedo = loader.load(`${base}portrait/albedo.png`);
+    albedo.colorSpace = THREE.SRGBColorSpace;
+    const depth = loader.load(`${base}portrait/depth.png`);
+    const normal = loader.load(`${base}portrait/normal.png`);
+    return [albedo, depth, normal];
+  }, []);
+
+  const { scene } = useThree();
+  useEffect(() => {
+    scene.add(spotTarget);
+    return () => {
+      scene.remove(spotTarget);
+    };
+  }, [scene, spotTarget]);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const p = scrollRef.current; // 0..1
+    const px = pointerRef.current.x;
+    const py = pointerRef.current.y;
+
+    // Smooth fade-out & ascend transition between scroll 0.04 -> 0.22
+    const fade = 1 - THREE.MathUtils.smoothstep(p, 0.04, 0.21);
+    const visible = fade > 0.01;
+
+    if (groupRef.current) {
+      groupRef.current.visible = visible;
+      // 3D head/bust follows cursor smoothly + drifts up/away on scroll into Cyber Land
+      const targetRotY = px * 0.34;
+      const targetRotX = -py * 0.2;
+      groupRef.current.rotation.y = THREE.MathUtils.lerp(
+        groupRef.current.rotation.y,
+        targetRotY,
+        0.08
+      );
+      groupRef.current.rotation.x = THREE.MathUtils.lerp(
+        groupRef.current.rotation.x,
+        targetRotX,
+        0.08
+      );
+      groupRef.current.position.x = 0.62;
+      groupRef.current.position.y =
+        -0.22 + Math.sin(t * 1.35) * 0.03 + (1 - fade) * 2.1;
+      groupRef.current.position.z = -(1 - fade) * 3.4;
+      const sc = 1 - (1 - fade) * 0.38;
+      groupRef.current.scale.set(sc, sc, sc);
+    }
+
+    if (meshMatRef.current) {
+      meshMatRef.current.opacity = fade;
+    }
+
+    // Yellow-orangish cursor-following light falling directly across the 3D sculpted portrait
+    if (cursorWarmLightRef.current) {
+      cursorWarmLightRef.current.intensity = (6.8 + Math.sin(t * 2) * 0.3) * fade;
+      cursorWarmLightRef.current.position.x = THREE.MathUtils.lerp(
+        cursorWarmLightRef.current.position.x,
+        px * 2.8,
+        0.12
+      );
+      cursorWarmLightRef.current.position.y = THREE.MathUtils.lerp(
+        cursorWarmLightRef.current.position.y,
+        0.2 + py * 1.9,
+        0.12
+      );
+      cursorWarmLightRef.current.position.z = 2.35;
+    }
+
+    if (cursorSpotLightRef.current) {
+      cursorSpotLightRef.current.intensity = 16 * fade;
+      cursorSpotLightRef.current.position.x = THREE.MathUtils.lerp(
+        cursorSpotLightRef.current.position.x,
+        px * 3.4,
+        0.1
+      );
+      cursorSpotLightRef.current.position.y = THREE.MathUtils.lerp(
+        cursorSpotLightRef.current.position.y,
+        0.6 + py * 2.2,
+        0.1
+      );
+      spotTarget.position.set(px * 0.28, 0.1 + py * 0.22, 0.18);
+    }
+
+    // Subtle specular eye highlights tracking cursor over Ebenezer's exact eye positions
+    // Normalized photo eye positions: left (436/1024 -> -0.074*w), right (600/1024 -> +0.086*w), y=424/1024 -> +0.086*h
+    if (leftEyeGlintRef.current && rightEyeGlintRef.current) {
+      const gx = px * 0.022;
+      const gy = py * 0.014;
+      leftEyeGlintRef.current.position.set(-0.245 + gx, 0.295 + gy, 0.305);
+      rightEyeGlintRef.current.position.set(0.285 + gx, 0.298 + gy, 0.305);
+    }
+
+    if (haloRef.current) {
+      haloRef.current.rotation.z = t * 0.22;
+      const mat = haloRef.current.material as THREE.MeshStandardMaterial;
+      mat.opacity = 0.72 * fade;
+    }
+  });
+
+  return (
+    <group>
+      {/* Low moody base fill so the yellow-orange cursor light sculpts dramatic 3D contrast */}
+      <ambientLight intensity={0.42} color="#cbd5e1" />
+      <pointLight position={[-3.2, 1.4, -1.2]} intensity={2.1} color="#ff9d2e" distance={9} />
+      <pointLight position={[3.0, -0.6, -1.2]} intensity={1.4} color="#ffb74d" distance={9} />
+
+      {/* Dynamic Yellow-Orangish Light Following the Cursor */}
+      <pointLight
+        ref={cursorWarmLightRef}
+        position={[0.4, 0.4, 2.35]}
+        intensity={6.8}
+        color="#ffa726"
+        distance={8.5}
+        decay={1.4}
+      />
+      <spotLight
+        ref={cursorSpotLightRef}
+        position={[0.4, 0.8, 3.4]}
+        target={spotTarget}
+        angle={0.58}
+        penumbra={0.82}
+        intensity={16}
+        color="#ffbe44"
+        distance={10}
+      />
+
+      <group ref={groupRef} position={[0.62, -0.22, 0]}>
+        {/* Subdivided 256x256 3D Portrait Mesh driven by sculpted depth + normal maps */}
+        <mesh castShadow receiveShadow>
+          <planeGeometry args={[3.35, 3.35, 256, 256]} />
+          <meshStandardMaterial
+            ref={meshMatRef}
+            map={albedoTex}
+            displacementMap={depthTex}
+            displacementScale={0.56}
+            displacementBias={-0.16}
+            normalMap={normalTex}
+            normalScale={new THREE.Vector2(1.35, 1.35)}
+            roughness={0.52}
+            metalness={0.08}
+            transparent
+            alphaTest={0.05}
+          />
+        </mesh>
+
+        {/* Subtle warm-amber cursor-reactive eye catchlights */}
+        <mesh ref={leftEyeGlintRef} position={[-0.245, 0.295, 0.305]}>
+          <sphereGeometry args={[0.011, 10, 10]} />
+          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.78} />
+        </mesh>
+        <mesh ref={rightEyeGlintRef} position={[0.285, 0.298, 0.305]}>
+          <sphereGeometry args={[0.011, 10, 10]} />
+          <meshBasicMaterial color="#ffe8b3" transparent opacity={0.78} />
+        </mesh>
+
+        {/* Subtle golden-orange rim halo behind portrait */}
+        <mesh ref={haloRef} position={[0, 0.15, -0.35]}>
+          <torusGeometry args={[1.62, 0.012, 12, 80]} />
+          <meshStandardMaterial
+            color="#ff9d2e"
+            emissive="#ff8c1a"
+            emissiveIntensity={1.4}
+            transparent
+            opacity={0.72}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+};
+
+// === STAGE 2: CYBER LAND (3D HACKER SOC DESK ISLAND) ===
 function useTerminalScreenTexture(accentHex: string) {
   const { canvas, texture } = useMemo(() => {
     const c = document.createElement('canvas');
@@ -44,7 +245,6 @@ function useTerminalScreenTexture(accentHex: string) {
     ctx.fillStyle = '#0a0e17';
     ctx.fillRect(0, 0, 512, 320);
 
-    // Hyprland top bar
     ctx.fillStyle = '#131b2e';
     ctx.fillRect(8, 8, 496, 22);
     ctx.fillStyle = accentHex;
@@ -55,7 +255,6 @@ function useTerminalScreenTexture(accentHex: string) {
     ctx.fillStyle = '#22c55e';
     ctx.fillText('ETH0: UP', 430, 23);
 
-    // Left tile: live nmap/tshark log
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 2;
     ctx.strokeRect(8, 36, 290, 276);
@@ -80,7 +279,6 @@ function useTerminalScreenTexture(accentHex: string) {
       ctx.fillText(line, 18, 60 + idx * 24);
     });
 
-    // Right tile: CPU / packet bars
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(306, 36, 198, 276);
@@ -110,7 +308,6 @@ function useTerminalScreenTexture(accentHex: string) {
   return texture;
 }
 
-// Procedural animated CanvasTexture for right monitor (SOC SIEM Radar)
 function useSocRadarTexture(accentHex: string) {
   const { canvas, texture } = useMemo(() => {
     const c = document.createElement('canvas');
@@ -129,7 +326,6 @@ function useSocRadarTexture(accentHex: string) {
     ctx.fillStyle = '#080c14';
     ctx.fillRect(0, 0, 400, 300);
 
-    // Radar rings
     const cx = 135;
     const cy = 155;
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
@@ -140,7 +336,6 @@ function useSocRadarTexture(accentHex: string) {
       ctx.stroke();
     });
 
-    // Sweep line
     const angle = t * 1.6;
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 2.5;
@@ -149,7 +344,6 @@ function useSocRadarTexture(accentHex: string) {
     ctx.lineTo(cx + Math.cos(angle) * 96, cy + Math.sin(angle) * 96);
     ctx.stroke();
 
-    // Radar blips
     const blips = [
       [cx + 42, cy - 30],
       [cx - 50, cy + 25],
@@ -165,7 +359,6 @@ function useSocRadarTexture(accentHex: string) {
     });
     ctx.globalAlpha = 1;
 
-    // Right column alert telemetry
     ctx.fillStyle = accentHex;
     ctx.font = 'bold 12px monospace';
     ctx.fillText('SIEM // WAZUH', 255, 55);
@@ -184,44 +377,46 @@ function useSocRadarTexture(accentHex: string) {
   return texture;
 }
 
-const IslandScene: React.FC<{
+const CyberLandStage: React.FC<{
   theme: 'light' | 'dark';
   accentHex: string;
-  scrollProgressRef: React.MutableRefObject<number>;
+  scrollRef: React.MutableRefObject<number>;
+  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
   onInspectHotspot?: (label: string) => void;
-}> = ({ theme, accentHex, scrollProgressRef, onInspectHotspot }) => {
+}> = ({ theme, accentHex, scrollRef, pointerRef, onInspectHotspot }) => {
+  const rootRef = useRef<THREE.Group>(null);
   const groupRef = useRef<THREE.Group>(null);
   const orbitRingRef = useRef<THREE.Mesh>(null);
   const outerRingRef = useRef<THREE.Mesh>(null);
   const radarDishRef = useRef<THREE.Group>(null);
-  const [hoveredPart, setHoveredPart] = useState<string | null>(null);
+  const [hoveredPart, setHoveredPart] = React.useState<string | null>(null);
 
-  const { camera, pointer } = useThree();
   const leftScreenTex = useTerminalScreenTexture(accentHex);
   const rightScreenTex = useSocRadarTexture(accentHex);
-
   const isDark = theme === 'dark';
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    const p = scrollProgressRef.current; // 0 to 1 across page scroll
+    const p = scrollRef.current;
 
-    // GSAP ScrollTrigger-driven camera orbit around the SOC Desk Island (maximeguillon.com style)
-    const targetAngle = p * Math.PI * 1.15 - 0.32 + pointer.x * 0.22;
-    const radius = 7.1 - Math.sin(p * Math.PI) * 1.1;
-    const camX = Math.sin(targetAngle) * radius;
-    const camZ = Math.cos(targetAngle) * radius;
-    const camY = 3.05 - p * 0.6 + pointer.y * 0.35;
+    // Cyber Land enters smoothly between scroll 0.08 -> 0.24
+    const enter = THREE.MathUtils.smoothstep(p, 0.08, 0.24);
+    const active = enter > 0.01;
 
-    camera.position.x += (camX - camera.position.x) * 0.06;
-    camera.position.y += (camY - camera.position.y) * 0.06;
-    camera.position.z += (camZ - camera.position.z) * 0.06;
-    // Shift lookAt slightly left at top of page so the island frames cleanly to the right of the hero card
-    const offsetX = THREE.MathUtils.lerp(-1.15, 0, Math.min(1, p * 3));
-    camera.lookAt(offsetX, 0.55, 0);
+    if (rootRef.current) {
+      rootRef.current.visible = active;
+      rootRef.current.position.x = THREE.MathUtils.lerp(0.85, 0.25, THREE.MathUtils.smoothstep(p, 0.2, 0.75));
+      rootRef.current.position.y = THREE.MathUtils.lerp(-3.8, -0.1, enter);
+      rootRef.current.position.z = THREE.MathUtils.lerp(-6.0, 0, enter);
+      const sc = THREE.MathUtils.lerp(0.45, 0.72, enter);
+      rootRef.current.scale.set(sc, sc, sc);
+      rootRef.current.rotation.y =
+        (p - 0.22) * Math.PI * 1.1 + pointerRef.current.x * 0.22;
+      rootRef.current.rotation.x = pointerRef.current.y * 0.08;
+    }
 
     if (groupRef.current) {
-      groupRef.current.rotation.y = Math.sin(t * 0.25) * 0.08;
+      groupRef.current.rotation.y = Math.sin(t * 0.25) * 0.06;
     }
     if (orbitRingRef.current) {
       orbitRingRef.current.rotation.z = t * 0.35;
@@ -241,21 +436,15 @@ const IslandScene: React.FC<{
   };
 
   return (
-    <>
-      <ambientLight intensity={isDark ? 0.65 : 1.05} />
-      <directionalLight
-        position={[6, 10, 6]}
-        intensity={isDark ? 1.3 : 1.65}
-        castShadow
-        color={isDark ? '#e2e8f0' : '#ffffff'}
-      />
+    <group ref={rootRef}>
+      <ambientLight intensity={isDark ? 0.55 : 0.95} />
+      <directionalLight position={[6, 10, 6]} intensity={isDark ? 1.25 : 1.5} />
       <pointLight position={[-3.5, 3.5, 2.5]} intensity={1.8} color={accentHex} distance={12} />
       <pointLight position={[3.2, 2.2, -2.2]} intensity={1.1} color="#38bdf8" distance={10} />
 
-      <Float speed={1.5} rotationIntensity={0.08} floatIntensity={0.38}>
-        <group ref={groupRef} position={[0, -0.35, 0]}>
-          {/* === FLOATING CYBER ISLAND BASE === */}
-          {/* Top grass/deck slab */}
+      <Float speed={1.4} rotationIntensity={0.06} floatIntensity={0.28}>
+        <group ref={groupRef} position={[0, -0.3, 0]}>
+          {/* Floating Cyber Island Base */}
           <mesh position={[0, 0, 0]} receiveShadow castShadow>
             <cylinderGeometry args={[2.95, 2.7, 0.32, 8]} />
             <meshStandardMaterial
@@ -264,16 +453,10 @@ const IslandScene: React.FC<{
               metalness={0.25}
             />
           </mesh>
-          {/* Glowing circuit perimeter trim */}
           <mesh position={[0, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[2.86, 0.032, 12, 8]} />
-            <meshStandardMaterial
-              color={accentHex}
-              emissive={accentHex}
-              emissiveIntensity={1.3}
-            />
+            <meshStandardMaterial color={accentHex} emissive={accentHex} emissiveIntensity={1.3} />
           </mesh>
-          {/* Lower tapered island rock core */}
           <mesh position={[0, -0.68, 0]} castShadow>
             <cylinderGeometry args={[2.6, 0.75, 1.08, 8]} />
             <meshStandardMaterial
@@ -282,7 +465,6 @@ const IslandScene: React.FC<{
               metalness={0.15}
             />
           </mesh>
-          {/* Bottom thruster crystal */}
           <mesh position={[0, -1.35, 0]} rotation={[Math.PI, 0, 0]}>
             <coneGeometry args={[0.55, 0.7, 6]} />
             <meshStandardMaterial
@@ -294,23 +476,16 @@ const IslandScene: React.FC<{
             />
           </mesh>
 
-          {/* === HACKER / SOC DESK === */}
+          {/* Hacker / SOC Desk */}
           <group position={[0, 0.16, -0.15]}>
-            {/* Desk tabletop */}
             <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
               <boxGeometry args={[2.45, 0.09, 1.15]} />
-              <meshStandardMaterial
-                color={isDark ? '#1e293b' : '#262932'}
-                roughness={0.35}
-                metalness={0.45}
-              />
+              <meshStandardMaterial color={isDark ? '#1e293b' : '#262932'} roughness={0.35} metalness={0.45} />
             </mesh>
-            {/* Desk accent strip */}
             <mesh position={[0, 0.72, 0.58]}>
               <boxGeometry args={[2.4, 0.025, 0.02]} />
               <meshStandardMaterial color={accentHex} emissive={accentHex} emissiveIntensity={1.4} />
             </mesh>
-            {/* Desk legs */}
             {[
               [-1.08, 0.36, -0.45],
               [1.08, 0.36, -0.45],
@@ -323,14 +498,13 @@ const IslandScene: React.FC<{
               </mesh>
             ))}
 
-            {/* === MAIN ULTRAWIDE MONITOR (KALI HYPRLAND) === */}
+            {/* Left Monitor (Kali Hyprland) */}
             <group
               position={[-0.28, 1.24, -0.25]}
               onPointerOver={() => setHoveredPart('Kali Hyprland Workstation')}
               onPointerOut={() => setHoveredPart(null)}
               onClick={() => handleClick('Kali Linux (Hyprland) + Dual-Boot Telemetry')}
             >
-              {/* Stand */}
               <mesh position={[0, -0.32, -0.05]}>
                 <cylinderGeometry args={[0.05, 0.07, 0.38, 12]} />
                 <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.2} />
@@ -339,19 +513,17 @@ const IslandScene: React.FC<{
                 <boxGeometry args={[0.42, 0.03, 0.24]} />
                 <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.2} />
               </mesh>
-              {/* Bezel */}
               <mesh castShadow>
                 <boxGeometry args={[1.42, 0.84, 0.06]} />
                 <meshStandardMaterial color="#0f172a" roughness={0.3} metalness={0.6} />
               </mesh>
-              {/* Animated Screen */}
               <mesh position={[0, 0, 0.035]}>
                 <planeGeometry args={[1.34, 0.76]} />
                 <meshBasicMaterial map={leftScreenTex} />
               </mesh>
             </group>
 
-            {/* === SECONDARY VERTICAL/ANGLED SOC RADAR MONITOR === */}
+            {/* Right Monitor (SOC SIEM Radar) */}
             <group
               position={[0.76, 1.18, -0.12]}
               rotation={[0, -0.38, 0]}
@@ -373,25 +545,21 @@ const IslandScene: React.FC<{
               </mesh>
             </group>
 
-            {/* === MECHANICAL KEYBOARD & MOUSE === */}
+            {/* Keyboard & Mouse */}
             <mesh position={[-0.18, 0.78, 0.24]} rotation={[0.04, 0, 0]} castShadow>
               <boxGeometry args={[0.72, 0.035, 0.24]} />
               <meshStandardMaterial color="#111827" roughness={0.4} />
             </mesh>
             <mesh position={[-0.18, 0.8, 0.24]} rotation={[0.04, 0, 0]}>
               <boxGeometry args={[0.66, 0.015, 0.19]} />
-              <meshStandardMaterial
-                color={accentHex}
-                emissive={accentHex}
-                emissiveIntensity={0.65}
-              />
+              <meshStandardMaterial color={accentHex} emissive={accentHex} emissiveIntensity={0.65} />
             </mesh>
             <mesh position={[0.38, 0.785, 0.25]} castShadow>
               <boxGeometry args={[0.11, 0.04, 0.17]} />
               <meshStandardMaterial color="#1e293b" roughness={0.3} />
             </mesh>
 
-            {/* === COFFEE MUG === */}
+            {/* Coffee Mug */}
             <group position={[-0.9, 0.86, 0.2]}>
               <mesh castShadow>
                 <cylinderGeometry args={[0.075, 0.068, 0.17, 16]} />
@@ -403,7 +571,7 @@ const IslandScene: React.FC<{
               </mesh>
             </group>
 
-            {/* === ERGONOMIC CYBER CHAIR === */}
+            {/* Chair */}
             <group position={[-0.15, 0, 0.98]}>
               <mesh position={[0, 0.34, 0]}>
                 <cylinderGeometry args={[0.04, 0.04, 0.34, 10]} />
@@ -428,7 +596,7 @@ const IslandScene: React.FC<{
             </group>
           </group>
 
-          {/* === MINI SERVER / PACKET LAB RACK === */}
+          {/* Lab Server Rack */}
           <group
             position={[-1.78, 0.72, -0.55]}
             rotation={[0, 0.35, 0]}
@@ -458,7 +626,7 @@ const IslandScene: React.FC<{
             ))}
           </group>
 
-          {/* === SPINNING RF / NETWORK RADAR ANTENNA === */}
+          {/* Spinning Radar Dish */}
           <group
             ref={radarDishRef}
             position={[1.82, 0.45, -0.65]}
@@ -484,12 +652,8 @@ const IslandScene: React.FC<{
             </mesh>
           </group>
 
-          {/* === GLOSSY ORBITING TORUS RINGS (pierre.io homage!) === */}
-          <mesh
-            ref={orbitRingRef}
-            position={[0, 0.95, 0]}
-            rotation={[Math.PI / 2.3, 0.2, 0]}
-          >
+          {/* Orbiting Torus Rings */}
+          <mesh ref={orbitRingRef} position={[0, 0.95, 0]} rotation={[Math.PI / 2.3, 0.2, 0]}>
             <torusGeometry args={[3.35, 0.022, 16, 80]} />
             <meshStandardMaterial
               color={accentHex}
@@ -499,11 +663,7 @@ const IslandScene: React.FC<{
               metalness={0.9}
             />
           </mesh>
-          <mesh
-            ref={outerRingRef}
-            position={[0, 1.05, 0]}
-            rotation={[Math.PI / 2.1, -0.25, 0]}
-          >
+          <mesh ref={outerRingRef} position={[0, 1.05, 0]} rotation={[Math.PI / 2.1, -0.25, 0]}>
             <torusGeometry args={[3.75, 0.014, 16, 90]} />
             <meshStandardMaterial
               color={isDark ? '#94a3b8' : '#334155'}
@@ -520,32 +680,24 @@ const IslandScene: React.FC<{
         </group>
       </Float>
 
-      <Sparkles
-        count={48}
-        scale={[9, 5, 9]}
-        size={2.2}
-        speed={0.35}
-        color={accentHex}
-        opacity={isDark ? 0.65 : 0.45}
-      />
-
       <ContactShadows
         position={[0, -2.1, 0]}
-        opacity={isDark ? 0.35 : 0.22}
+        opacity={isDark ? 0.35 : 0.2}
         scale={11}
         blur={2.4}
         far={5}
       />
-    </>
+    </group>
   );
 };
 
-export const HackerSocIsland: React.FC<HackerSocIslandProps> = ({
+export const Unified3DStage: React.FC<Unified3DStageProps> = ({
   theme,
   accentRgb,
   onInspectHotspot,
 }) => {
   const scrollProgressRef = useRef(0);
+  const pointerRef = useGlobalPointer();
   const accentHex = useMemo(() => rgbStringToHex(accentRgb), [accentRgb]);
 
   useEffect(() => {
@@ -568,14 +720,24 @@ export const HackerSocIsland: React.FC<HackerSocIslandProps> = ({
       <Canvas
         shadows
         dpr={[1, 1.75]}
-        camera={{ position: [0, 3.2, 7.4], fov: 42 }}
+        camera={{ position: [0, 0.12, 4.35], fov: 40 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <IslandScene
+        <Portrait3DStage scrollRef={scrollProgressRef} pointerRef={pointerRef} />
+        <CyberLandStage
           theme={theme}
           accentHex={accentHex}
-          scrollProgressRef={scrollProgressRef}
+          scrollRef={scrollProgressRef}
+          pointerRef={pointerRef}
           onInspectHotspot={onInspectHotspot}
+        />
+        <Sparkles
+          count={42}
+          scale={[8, 5, 8]}
+          size={1.8}
+          speed={0.3}
+          color="#ffb74d"
+          opacity={0.45}
         />
       </Canvas>
     </div>

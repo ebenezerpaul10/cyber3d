@@ -14,8 +14,6 @@ import {
   MapPin,
   Sparkles,
   ArrowDown,
-  Eye,
-  Box,
 } from 'lucide-react';
 import {
   CORE_DUMP_ENTRIES,
@@ -27,8 +25,7 @@ import {
 } from './data/portfolioData';
 import { ZoopText } from './components/ZoopText';
 import { CustomCursor } from './components/CustomCursor';
-import { HackerSocIsland } from './components/HackerSocIsland';
-import { InteractivePortrait3D } from './components/InteractivePortrait3D';
+import { Unified3DStage } from './components/Unified3DStage';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { soundEngine } from './utils/soundEngine';
 
@@ -66,7 +63,6 @@ export function App() {
   const [sfxOn, setSfxOn] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [hotspotToast, setHotspotToast] = useState<string | null>(null);
-  const [sceneMode, setSceneMode] = useState<'island' | 'watcher'>('island');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -106,7 +102,7 @@ export function App() {
 
   // Active nav section tracking on scroll
   useEffect(() => {
-    const sections = ['home', 'about', 'work', 'arsenal', 'coredump', 'contact'];
+    const sections = ['home', 'cyber-land', 'about', 'work', 'arsenal', 'coredump', 'contact'];
     const onScroll = () => {
       const scrollPos = window.scrollY + 180;
       for (let i = sections.length - 1; i >= 0; i--) {
@@ -169,16 +165,12 @@ export function App() {
     <div className="app-shell">
       <CustomCursor />
 
-      {/* Full-viewport 3D Backdrop: SOC Desk Island (maximeguillon.com) OR Cursor-Tracking 3D Character (stephanewillems) */}
-      {sceneMode === 'island' ? (
-        <HackerSocIsland
-          theme={theme}
-          accentRgb={accentRgb}
-          onInspectHotspot={handleHotspotInspect}
-        />
-      ) : (
-        <InteractivePortrait3D theme={theme} accentRgb={accentRgb} />
-      )}
+      {/* Unified GSAP Scroll-Driven 3D Stage: 3D Portrait (on load) -> Cyber Land SOC Island (on scroll) */}
+      <Unified3DStage
+        theme={theme}
+        accentRgb={accentRgb}
+        onInspectHotspot={handleHotspotInspect}
+      />
 
       {/* Pierre.io-inspired Top Telemetry Navbar */}
       <header className="top-nav">
@@ -188,6 +180,12 @@ export function App() {
             onClick={() => scrollToSection('home')}
           >
             Home
+          </ZoopText>
+          <ZoopText
+            active={activeNav === 'cyber-land'}
+            onClick={() => scrollToSection('cyber-land')}
+          >
+            Cyber Land
           </ZoopText>
           <ZoopText
             active={activeNav === 'about'}
@@ -235,20 +233,6 @@ export function App() {
           <button
             type="button"
             className="theme-toggle hoverable"
-            onClick={() => {
-              soundEngine.playClick();
-              setSceneMode((m) => (m === 'island' ? 'watcher' : 'island'));
-            }}
-            onMouseEnter={() => soundEngine.playHover()}
-            title="Switch between 3D SOC Desk Island and Stephane Willems-style 3D Watcher"
-          >
-            {sceneMode === 'island' ? <Eye size={15} /> : <Box size={15} />}
-            <span>{sceneMode === 'island' ? '3D WATCHER' : 'SOC ISLAND'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="theme-toggle hoverable"
             onClick={() => handleToggleTheme()}
             onMouseEnter={() => soundEngine.playHover()}
             aria-label="Toggle Light and Dark Theme"
@@ -283,59 +267,102 @@ export function App() {
 
       {/* === MAIN SCROLLABLE CONTENT === */}
       <main className="main-content">
-        {/* HERO SECTION */}
-        <section id="home" className="hero-section">
-          <div className="hero-inner">
-            <motion.div
-              className="hero-pill"
+        {/* STAGE 1 HERO: 3D PORTRAIT MODEL + YELLOW-ORANGE CURSOR LIGHT + INTRO + SCROLL PROMPT */}
+        <section id="home" className="hero-portrait-section">
+          <div className="hero-portrait-overlay">
+            <motion.p
+              className="hero-greeting"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
+              transition={{ duration: 0.5, delay: 0.15 }}
             >
-              <ShieldCheck size={14} />
-              <span>KARUNYA INSTITUTE · CYBERSECURITY · SINGANALLUR, CBE</span>
-            </motion.div>
+              Hello there — move your cursor to cast light,
+            </motion.p>
 
             <motion.h1
-              className="hero-title"
-              initial={{ opacity: 0, y: 20 }}
+              className="hero-portrait-title"
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.08 }}
+              transition={{ duration: 0.65, delay: 0.35 }}
             >
-              Hi, I&apos;m <span className="accent-text">{PROFILE.name}</span>.
-              <br />
-              Aspiring Security Analyst.
+              I&apos;m <span className="warm-amber-text">{PROFILE.name}</span>.
             </motion.h1>
 
             <motion.p
-              className="hero-subtitle"
-              initial={{ opacity: 0, y: 16 }}
+              className="hero-portrait-sub"
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.16 }}
+              transition={{ duration: 0.6, delay: 0.55 }}
             >
-              {PROFILE.tagline}
+              Cybersecurity student at{' '}
+              <strong>{PROFILE.education.institution}</strong> &amp; aspiring{' '}
+              <strong>Security Analyst</strong>. Open to internships.
             </motion.p>
 
             <motion.div
-              className="hero-meta-chips"
-              initial={{ opacity: 0, y: 14 }}
+              className="hero-portrait-actions"
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.22 }}
+              transition={{ duration: 0.6, delay: 0.75 }}
             >
+              <button
+                type="button"
+                className="scroll-prompt-pill hoverable"
+                onClick={() => {
+                  soundEngine.playClick();
+                  scrollToSection('cyber-land');
+                }}
+                onMouseEnter={() => soundEngine.playHover()}
+              >
+                <span className="mouse-outline">
+                  <span className="mouse-wheel" />
+                </span>
+                <span>SCROLL TO ENTER CYBER LAND</span>
+                <ArrowDown size={14} />
+              </button>
+
+              <button
+                type="button"
+                className={`btn-secondary hoverable ${jazzOn ? 'is-jazz-playing' : ''}`}
+                onClick={() => {
+                  soundEngine.playClick();
+                  handleToggleJazz();
+                }}
+                onMouseEnter={() => soundEngine.playHover()}
+              >
+                <span>{jazzOn ? 'Pause Ambient Jazz' : 'Play Lo-Fi Jazz'}</span>
+              </button>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* STAGE 2: CYBER LAND TRANSITION PORTAL (3D HACKER SOC DESK ISLAND) */}
+        <section id="cyber-land" className="cyber-land-section">
+          <div className="cyber-land-card glass-card">
+            <div className="hero-pill">
+              <ShieldCheck size={14} />
+              <span>WELCOME TO CYBER LAND // SOC COMMAND ISLAND</span>
+            </div>
+
+            <h2>
+              Defending Networks, Hunting Packets &amp;{' '}
+              <span className="accent-text">Hardening Systems</span>.
+            </h2>
+
+            <p className="hero-subtitle">
+              {PROFILE.tagline}
+            </p>
+
+            <div className="hero-meta-chips">
               <span className="meta-chip">
                 <Cpu size={13} /> {PROFILE.osSetup.primary} + {PROFILE.osSetup.secondary}
               </span>
               <span className="meta-chip">
                 <GraduationCap size={13} /> {PROFILE.education.institution}
               </span>
-            </motion.div>
+            </div>
 
-            <motion.div
-              className="hero-cta-row"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.28 }}
-            >
+            <div className="hero-cta-row">
               <button
                 type="button"
                 className="btn-primary hoverable"
@@ -360,26 +387,6 @@ export function App() {
                 <TerminalIcon size={15} />
                 <span>Launch Shell Drawer</span>
               </button>
-              <button
-                type="button"
-                className={`btn-secondary hoverable ${jazzOn ? 'is-jazz-playing' : ''}`}
-                onClick={() => {
-                  soundEngine.playClick();
-                  handleToggleJazz();
-                }}
-                onMouseEnter={() => soundEngine.playHover()}
-              >
-                <span>{jazzOn ? 'Pause Ambient Jazz' : 'Play Lo-Fi Jazz'}</span>
-              </button>
-            </motion.div>
-
-            <div className="scroll-cue" aria-hidden="true">
-              <span className="mouse-outline">
-                <span className="mouse-wheel" />
-              </span>
-              <span className="scroll-cue-label">
-                SCROLL TO ORBIT 3D SOC ISLAND <ArrowDown size={12} />
-              </span>
             </div>
           </div>
         </section>
