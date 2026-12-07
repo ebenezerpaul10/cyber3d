@@ -31,6 +31,28 @@ import { soundEngine } from './utils/soundEngine';
 
 const GRAND_EASE = [0.16, 1, 0.3, 1] as const;
 
+class StageErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error('3D Stage fallback engaged:', error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
 const NAV_ITEMS = [
   { id: 'home', label: '01 Portrait' },
   { id: 'cyber-land', label: '02 Cyber Land' },
@@ -218,7 +240,9 @@ export function App() {
       <div className="ambient-gold-glow" aria-hidden="true" />
 
       {/* 6-Chapter 3D Stage */}
-      <Unified3DStage theme={theme} onInspectHotspot={handleHotspotInspect} />
+      <StageErrorBoundary>
+        <Unified3DStage theme={theme} onInspectHotspot={handleHotspotInspect} />
+      </StageErrorBoundary>
 
       {/* Luxury Editorial Chapter Transition Veil */}
       <AnimatePresence>
