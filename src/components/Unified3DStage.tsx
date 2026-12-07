@@ -168,6 +168,7 @@ const PortraitChapter3D: React.FC<{
   const haloRef = useRef<THREE.Mesh>(null);
   const meridianRef = useRef<THREE.Mesh>(null);
   const ticksRef = useRef<THREE.Group>(null);
+  const glassOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
   const baseLightRef = useRef<THREE.AmbientLight>(null);
   const frontLightRef = useRef<THREE.DirectionalLight>(null);
 
@@ -181,6 +182,14 @@ const PortraitChapter3D: React.FC<{
   }, []);
 
   const tickAngles = useMemo(() => Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2), []);
+  const glassOrbs = useMemo(
+    () => [
+      { pos: [1.62, 0.92, 0.42] as [number, number, number], r: 0.24, speed: 0.85 },
+      { pos: [-1.46, 0.98, 0.36] as [number, number, number], r: 0.17, speed: 1.15 },
+      { pos: [1.48, -0.78, 0.48] as [number, number, number], r: 0.2, speed: 0.95 },
+    ],
+    []
+  );
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -245,6 +254,18 @@ const PortraitChapter3D: React.FC<{
     if (ticksRef.current) {
       ticksRef.current.rotation.z = t * 0.06;
     }
+
+    glassOrbsRef.current.forEach((orb, idx) => {
+      if (!orb) return;
+      const spec = glassOrbs[idx];
+      orb.position.x = THREE.MathUtils.lerp(orb.position.x, spec.pos[0] + px * (0.24 - idx * 0.04), 0.08);
+      orb.position.y = THREE.MathUtils.lerp(
+        orb.position.y,
+        spec.pos[1] + Math.sin(t * spec.speed + idx * 1.8) * 0.12 + py * 0.18,
+        0.08
+      );
+      orb.scale.setScalar(fade);
+    });
   });
 
   return (
@@ -316,6 +337,49 @@ const PortraitChapter3D: React.FC<{
             </mesh>
           ))}
         </group>
+
+        {/* Crystal-Clear Optical Glass Lens Orbs (Distorting Typography reference) */}
+        {glassOrbs.map((spec, idx) => (
+          <mesh
+            key={idx}
+            ref={(el) => {
+              glassOrbsRef.current[idx] = el;
+            }}
+            position={spec.pos}
+          >
+            <sphereGeometry args={[spec.r, 36, 36]} />
+            <shaderMaterial
+              transparent
+              depthWrite={false}
+              vertexShader={`
+                varying vec3 vNormal;
+                varying vec3 vViewPos;
+                void main() {
+                  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                  vViewPos = -mv.xyz;
+                  vNormal = normalize(normalMatrix * normal);
+                  gl_Position = projectionMatrix * mv;
+                }
+              `}
+              fragmentShader={`
+                varying vec3 vNormal;
+                varying vec3 vViewPos;
+                void main() {
+                  vec3 N = normalize(vNormal);
+                  vec3 V = normalize(vViewPos);
+                  vec3 L = normalize(vec3(1.2, 1.6, 2.5));
+                  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+                  float spec = pow(max(dot(reflect(-L, N), V), 0.0), 72.0);
+                  vec3 rimCol = vec3(0.92, 0.80, 0.58);
+                  vec3 specCol = vec3(1.0, 0.97, 0.9);
+                  vec3 col = rimCol * fresnel + specCol * spec * 1.4;
+                  float alpha = clamp(0.04 + fresnel * 0.78 + spec * 0.95, 0.0, 0.92);
+                  gl_FragColor = vec4(col, alpha);
+                }
+              `}
+            />
+          </mesh>
+        ))}
       </group>
     </group>
   );
@@ -483,6 +547,8 @@ const CyberLandChapter3D: React.FC<{
   const orbitRingRef = useRef<THREE.Mesh>(null);
   const outerRingRef = useRef<THREE.Mesh>(null);
   const radarDishRef = useRef<THREE.Group>(null);
+  const sentinelBotRef = useRef<THREE.Group>(null);
+  const sentinelHeadRef = useRef<THREE.Group>(null);
   const packetOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
   const [hoveredPart, setHoveredPart] = React.useState<string | null>(null);
 
@@ -529,6 +595,24 @@ const CyberLandChapter3D: React.FC<{
       outerRingRef.current.rotation.x = Math.PI / 2.2 + Math.sin(t * 0.4) * 0.08;
     }
     if (radarDishRef.current) radarDishRef.current.rotation.y = t * 0.85;
+
+    if (sentinelBotRef.current) {
+      sentinelBotRef.current.position.y = 1.18 + Math.sin(t * 2.1) * 0.12;
+      sentinelBotRef.current.rotation.y = THREE.MathUtils.lerp(
+        sentinelBotRef.current.rotation.y,
+        -0.25 + pointerRef.current.x * 0.55,
+        0.1
+      );
+      sentinelBotRef.current.rotation.x = THREE.MathUtils.lerp(
+        sentinelBotRef.current.rotation.x,
+        -pointerRef.current.y * 0.32,
+        0.1
+      );
+    }
+    if (sentinelHeadRef.current) {
+      sentinelHeadRef.current.rotation.z = Math.sin(t * 1.4) * 0.08;
+      sentinelHeadRef.current.rotation.y = pointerRef.current.x * 0.25;
+    }
 
     packetOrbsRef.current.forEach((orb, idx) => {
       if (!orb) return;
@@ -736,6 +820,61 @@ const CyberLandChapter3D: React.FC<{
             <mesh position={[0, 0.52, 0.2]}>
               <sphereGeometry args={[0.055, 12, 12]} />
               <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.8} />
+            </mesh>
+          </group>
+
+          {/* R4X / Rememberall Cursor-Tracking Sentinel Companion Orb */}
+          <group
+            ref={sentinelBotRef}
+            position={[2.05, 1.18, 0.95]}
+            onPointerOver={() => setHoveredPart('R4X Sentinel Companion')}
+            onPointerOut={() => setHoveredPart(null)}
+            onClick={() => handleClick('R4X / Rememberall Sentinel — Cursor-Tracking SOC Bot')}
+          >
+            {/* Glossy Dark Obsidian Glass Body */}
+            <mesh castShadow>
+              <sphereGeometry args={[0.34, 32, 32]} />
+              <meshPhysicalMaterial
+                color="#0d0b10"
+                metalness={0.25}
+                roughness={0.06}
+                clearcoat={1}
+                clearcoatRoughness={0.05}
+              />
+            </mesh>
+            {/* Equator bronze seam */}
+            <mesh rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.342, 0.012, 10, 48]} />
+              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.1} />
+            </mesh>
+            {/* Glowing vertical capsule visor eyes (||) */}
+            <mesh position={[-0.085, 0.02, 0.315]}>
+              <capsuleGeometry args={[0.032, 0.085, 8, 12]} />
+              <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={2.4} />
+            </mesh>
+            <mesh position={[0.085, 0.02, 0.315]}>
+              <capsuleGeometry args={[0.032, 0.085, 8, 12]} />
+              <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={2.4} />
+            </mesh>
+            {/* Floating BB-8 Magnetic Crown Dome */}
+            <group ref={sentinelHeadRef} position={[0, 0.44, 0]}>
+              <mesh>
+                <sphereGeometry args={[0.16, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+                <meshPhysicalMaterial color="#191418" roughness={0.12} clearcoat={1} />
+              </mesh>
+              <mesh position={[0, 0.19, 0]}>
+                <cylinderGeometry args={[0.008, 0.008, 0.14, 8]} />
+                <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={1.4} />
+              </mesh>
+              <mesh position={[0, 0.27, 0]}>
+                <sphereGeometry args={[0.024, 10, 10]} />
+                <meshStandardMaterial color={CYBER_ACCENT} emissive={CYBER_ACCENT} emissiveIntensity={2.2} />
+              </mesh>
+            </group>
+            {/* Soft under-orb aura */}
+            <mesh position={[0, -0.45, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.16, 0.42, 32]} />
+              <meshBasicMaterial color="#8b5cf6" transparent opacity={0.28} side={THREE.DoubleSide} />
             </mesh>
           </group>
 
@@ -950,7 +1089,7 @@ const MonolithChapter3D: React.FC<{
     []
   );
 
-  const { conduitCurves, conduitGeos } = useMemo(() => {
+  const { conduitCurves, conduitGeos, fluidRibbonGeo } = useMemo(() => {
     const curves = [0, 1, 2].map((i) => {
       const a = positions[i];
       const b = positions[i + 1];
@@ -960,9 +1099,23 @@ const MonolithChapter3D: React.FC<{
         new THREE.Vector3(b[0], b[1] + 0.95, b[2]),
       ]);
     });
+    const ribbonCurve = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(-1.45, -0.35, 0.72),
+        new THREE.Vector3(-0.82, 0.85, -0.58),
+        new THREE.Vector3(-0.18, -0.62, 0.65),
+        new THREE.Vector3(0.46, 0.92, -0.52),
+        new THREE.Vector3(1.12, -0.45, 0.68),
+        new THREE.Vector3(1.52, 0.45, -0.35),
+        new THREE.Vector3(0.55, -0.88, -0.62),
+        new THREE.Vector3(-0.65, -0.78, -0.45),
+      ],
+      true
+    );
     return {
       conduitCurves: curves,
       conduitGeos: curves.map((c) => new THREE.TubeGeometry(c, 28, 0.012, 8, false)),
+      fluidRibbonGeo: new THREE.TubeGeometry(ribbonCurve, 140, 0.048, 16, true),
     };
   }, [positions]);
 
@@ -1027,6 +1180,21 @@ const MonolithChapter3D: React.FC<{
         </group>
       ))}
 
+      {/* "Fluid Meets Solid" Iridescent Looping Ribbon Tube */}
+      <mesh geometry={fluidRibbonGeo}>
+        <meshPhysicalMaterial
+          color="#38bdf8"
+          emissive="#1d4ed8"
+          emissiveIntensity={0.38}
+          metalness={0.35}
+          roughness={0.08}
+          clearcoat={1}
+          clearcoatRoughness={0.05}
+          iridescence={0.85}
+          iridescenceIOR={1.45}
+        />
+      </mesh>
+
       {conduitGeos.map((geo, idx) => (
         <mesh key={idx} geometry={geo}>
           <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.45} />
@@ -1052,7 +1220,7 @@ const MonolithChapter3D: React.FC<{
   );
 };
 
-// === CHAPTER 5: CUSTOM FRESNEL TORUS-KNOT ARSENAL + HARMONIC CAGE ===
+// === CHAPTER 5: GLASS KNOT VORTEX ARSENAL + HARMONIC CAGE ===
 const ArsenalTorusChapter3D: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
@@ -1118,8 +1286,9 @@ const ArsenalTorusChapter3D: React.FC<{
       <pointLight position={[3, 3, 4]} intensity={4.8} color={GOLD_LIGHT} />
       <pointLight position={[-3, -2, 2]} intensity={2.4} color={GOLD} />
 
+      {/* 3x5 Intertwined Glass Knot Vortex */}
       <mesh ref={knotRef}>
-        <torusKnotGeometry args={[0.92, 0.25, 180, 28]} />
+        <torusKnotGeometry args={[0.9, 0.185, 240, 32, 3, 5]} />
         <shaderMaterial
           ref={shaderRef}
           uniforms={uniforms}
@@ -1145,18 +1314,22 @@ const ArsenalTorusChapter3D: React.FC<{
             void main() {
               vec3 N = normalize(vNormal);
               vec3 V = normalize(vViewPos);
-              vec3 L = normalize(vec3(1.5 + uMouse.x * 2.0, 2.0 + uMouse.y * 2.0, 3.0));
-              float diff = max(dot(N, L), 0.0);
-              float spec = pow(max(dot(reflect(-L, N), V), 0.0), 28.0);
-              float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+              vec3 L1 = normalize(vec3(1.8 + uMouse.x * 2.2, 2.2 + uMouse.y * 2.2, 3.0));
+              vec3 L2 = normalize(vec3(-2.0, -1.5, 1.5));
+              float spec1 = pow(max(dot(reflect(-L1, N), V), 0.0), 64.0);
+              float spec2 = pow(max(dot(reflect(-L2, N), V), 0.0), 32.0);
+              float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
 
-              vec3 darkBronze = vec3(0.18, 0.13, 0.09);
-              vec3 bronze = vec3(0.725, 0.541, 0.239);
-              vec3 goldHi = vec3(0.94, 0.85, 0.68);
-              float shimmer = 0.5 + 0.5 * sin(vPos.x * 3.0 + vPos.y * 3.0 - uTime * 1.8);
+              vec3 obsidianGlass = vec3(0.06, 0.05, 0.07);
+              vec3 bronzeRim = vec3(0.87, 0.72, 0.45);
+              vec3 violetTint = vec3(0.58, 0.38, 0.95);
+              vec3 chromeHi = vec3(0.98, 0.96, 0.92);
+              float flow = 0.5 + 0.5 * sin(vPos.x * 3.5 + vPos.y * 3.5 - uTime * 2.1);
 
-              vec3 col = darkBronze * 0.65 + bronze * (0.35 + diff * 0.75);
-              col = mix(col, goldHi, fresnel * 0.78 + spec * 0.65 + shimmer * 0.1);
+              vec3 col = obsidianGlass;
+              col = mix(col, mix(bronzeRim, violetTint, flow * 0.42), fresnel * 0.88);
+              col += chromeHi * spec1 * 1.15;
+              col += violetTint * spec2 * 0.45;
               gl_FragColor = vec4(col, 1.0);
             }
           `}

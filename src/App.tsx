@@ -90,6 +90,7 @@ export function App() {
   const [sfxOn, setSfxOn] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [hotspotToast, setHotspotToast] = useState<string | null>(null);
+  const [splineLabOpen, setSplineLabOpen] = useState(false);
   const jazzWantedRef = React.useRef(true);
 
   useEffect(() => {
@@ -704,6 +705,21 @@ export function App() {
                 </div>
               ))}
             </div>
+
+            <div className="arsenal-spline-bar">
+              <button
+                type="button"
+                className="editorial-btn-ghost hoverable"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSplineLabOpen(true);
+                }}
+                onMouseEnter={() => soundEngine.playHover()}
+              >
+                <Sparkles size={14} />
+                <span>Interactive 3D Glass Lab (Spline)</span>
+              </button>
+            </div>
           </motion.div>
         </section>
 
@@ -928,6 +944,65 @@ export function App() {
                 {activeDump.commands.map((c, i) => (
                   <code key={i}>$ {c}</code>
                 ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Interactive Spline 3D Glass Lab Modal (CC BY 4.0 Attribution) */}
+      <AnimatePresence>
+        {splineLabOpen && (
+          <motion.div
+            className="modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSplineLabOpen(false)}
+          >
+            <motion.div
+              className="modal-panel spline-lab-panel glass-card"
+              initial={{ scale: 0.95, opacity: 0, y: 16 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 16 }}
+              transition={{ duration: 0.4, ease: GRAND_EASE }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="modal-close hoverable"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSplineLabOpen(false);
+                }}
+                aria-label="Close 3D Glass Lab"
+              >
+                <X size={18} />
+              </button>
+              <span className="editorial-kicker">
+                SPLINE INTERACTIVE SANDBOX · CC BY 4.0
+              </span>
+              <h3 className="modal-serif-title">Distorting Typography — Glass Refraction</h3>
+              <p className="modal-summary">
+                Move your cursor across the glass spheres to inspect real-time refraction.
+                Scene by{' '}
+                <a
+                  href="https://community.spline.design/file/9f5b8706-bf32-440d-b35e-e6b7db9090e0"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="spline-credit-link"
+                >
+                  @sanny.verkissen
+                </a>{' '}
+                (Made with Spline · CC BY 4.0).
+              </p>
+              <div className="spline-iframe-wrap">
+                <iframe
+                  title="Distorting Typography — Spline 3D Scene"
+                  src="https://my.spline.design/distortingtypography-8bpAqehO7aG73QI9bQvH37po/"
+                  loading="lazy"
+                  allowFullScreen
+                />
               </div>
             </motion.div>
           </motion.div>
