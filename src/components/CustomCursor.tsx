@@ -1,22 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-// Smooth lerped custom cursor inspired by pierre.io's Cursor component.
+const TRAIL_COUNT = 5;
+
+/**
+ * Fluid physics-damped cursor with trailing amber droplets and text-lens expansion.
+ */
 export const CustomCursor: React.FC = () => {
   const ringRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
+  const trailRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [hovered, setHovered] = useState(false);
+  const [textHovered, setTextHovered] = useState(false);
   const [visible, setVisible] = useState(false);
   const [isTouch, setIsTouch] = useState(false);
 
   useEffect(() => {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches;
-    if (coarse) {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (coarse || reduced) {
       setIsTouch(true);
       return;
     }
 
     const target = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    const current = { x: target.x, y: target.y };
+    const ringPos = { x: target.x, y: target.y };
+    const trail = Array.from({ length: TRAIL_COUNT }, () => ({ x: target.x, y: target.y }));
     let rafId = 0;
 
     const onMove = (e: MouseEvent) => {
@@ -32,24 +40,49 @@ export const CustomCursor: React.FC = () => {
 
     const onOver = (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest('.hoverable, a, button, input')) {
+      if (!el) return;
+      if (el.closest('.fluid-kinetic-text, .zoop-link')) {
+        setTextHovered(true);
         setHovered(true);
+      } else if (el.closest('.hoverable, a, button, input')) {
+        setHovered(true);
+        setTextHovered(false);
       }
     };
 
     const onOut = (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest('.hoverable, a, button, input')) {
+      if (!el) return;
+      if (el.closest('.fluid-kinetic-text, .zoop-link, .hoverable, a, button, input')) {
         setHovered(false);
+        setTextHovered(false);
       }
     };
 
     const tick = () => {
-      current.x += (target.x - current.x) * 0.14;
-      current.y += (target.y - current.y) * 0.14;
+      ringPos.x += (target.x - ringPos.x) * 0.14;
+      ringPos.y += (target.y - ringPos.y) * 0.14;
       if (ringRef.current) {
-        ringRef.current.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+        ringRef.current.style.transform = `translate3d(${ringPos.x}px, ${ringPos.y}px, 0)`;
       }
+
+      let leadX = target.x;
+      let leadY = target.y;
+      for (let i = 0; i < TRAIL_COUNT; i++) {
+        const node = trail[i];
+        const ease = 0.24 - i * 0.03;
+        node.x += (leadX - node.x) * ease;
+        node.y += (leadY - node.y) * ease;
+        const el = trailRefs.current[i];
+        if (el) {
+          const speed = Math.hypot(leadX - node.x, leadY - node.y);
+          const scale = Math.max(0.32, 1 - i * 0.15) * Math.min(1.45, 0.85 + speed * 0.015);
+          el.style.transform = `translate3d(${node.x}px, ${node.y}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+        }
+        leadX = node.x;
+        leadY = node.y;
+      }
+
       rafId = requestAnimationFrame(tick);
     };
 
@@ -72,8 +105,24 @@ export const CustomCursor: React.FC = () => {
 
   return (
     <div className={`custom-cursor-layer ${visible ? 'is-visible' : ''}`} aria-hidden="true">
-      <div ref={ringRef} className={`cursor-ring ${hovered ? 'is-hovered' : ''}`} />
-      <div ref={dotRef} className={`cursor-dot ${hovered ? 'is-hovered' : ''}`} />
+      {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
+        <div
+          key={i}
+          ref={(el) => {
+            trailRefs.current[i] = el;
+          }}
+          className="cursor-fluid-drop"
+          style={{ opacity: Math.max(0.12, 0.42 - i * 0.07) }}
+        />
+      ))}
+      <div
+        ref={ringRef}
+        className={`cursor-ring ${hovered ? 'is-hovered' : ''} ${textHovered ? 'is-text-lens' : ''}`}
+      />
+      <div
+        ref={dotRef}
+        className={`cursor-dot ${hovered ? 'is-hovered' : ''} ${textHovered ? 'is-text-lens' : ''}`}
+      />
     </div>
   );
 };

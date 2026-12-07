@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sun,
   Moon,
-  ShieldCheck,
   Terminal as TerminalIcon,
   Copy,
   Check,
@@ -25,6 +24,8 @@ import {
   SKILL_GROUPS,
 } from './data/portfolioData';
 import { CustomCursor } from './components/CustomCursor';
+import { FluidKineticText } from './components/FluidKineticText';
+import { ZoopText } from './components/ZoopText';
 import { Unified3DStage } from './components/Unified3DStage';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { soundEngine } from './utils/soundEngine';
@@ -276,14 +277,14 @@ export function App() {
             {NAV_ITEMS.map((item) => {
               const isActive = activeNav === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`pill-nav-item hoverable ${isActive ? 'is-active' : ''}`}
-                  onClick={() => scrollToChapter(item.id)}
-                  onMouseEnter={() => soundEngine.playHover()}
-                >
-                  <span>{item.label}</span>
+                <div key={item.id} className="pill-nav-slot">
+                  <ZoopText
+                    active={isActive}
+                    onClick={() => scrollToChapter(item.id)}
+                    className="pill-zoop-item"
+                  >
+                    {item.label}
+                  </ZoopText>
                   {isActive && (
                     <motion.span
                       layoutId="activeNavUnderline"
@@ -291,7 +292,7 @@ export function App() {
                       transition={{ type: 'spring', stiffness: 360, damping: 32 }}
                     />
                   )}
-                </button>
+                </div>
               );
             })}
           </nav>
@@ -314,6 +315,29 @@ export function App() {
         </div>
       </header>
 
+      {/* Minimal Right-Edge Vertical Chapter Progress Rail */}
+      <aside className="chapter-rail" aria-label="Chapter Progress">
+        {NAV_ITEMS.map((item, idx) => {
+          const isActive = activeNav === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`rail-pip hoverable ${isActive ? 'is-active' : ''}`}
+              onClick={() => {
+                soundEngine.playClick();
+                scrollToChapter(item.id);
+              }}
+              onMouseEnter={() => soundEngine.playHover()}
+              title={item.label}
+            >
+              <span className="rail-index">{String(idx + 1).padStart(2, '0')}</span>
+              <span className="rail-bar" />
+            </button>
+          );
+        })}
+      </aside>
+
       {/* 3D Scene Hotspot Toast */}
       <AnimatePresence>
         {hotspotToast && (
@@ -331,26 +355,51 @@ export function App() {
 
       {/* === SPACIOUS 7-CHAPTER EDITORIAL EXPERIENCE === */}
       <main className="editorial-main">
-        {/* CHAPTER 1: 3D PORTRAIT OPENING (Steady 3D Model + Warm Natural Light + Subtle Cursor Glow) */}
+        {/* CHAPTER 1: ARCHITECTURAL 3D PORTRAIT OPENING (Steady 3D Portrait + Fluid Kinetic Type) */}
         <section id="home" className="chapter chapter-hero">
           <motion.div
             className="hero-editorial-block glass-card"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, ease: GRAND_EASE }}
             style={{
               opacity: 1 - heroScrollRatio * 1.15,
               transform: `translateY(${heroScrollRatio * 55}px) scale(${1 - heroScrollRatio * 0.08})`,
             }}
           >
-            <span className="editorial-kicker">HELLO THERE · SECURITY PORTFOLIO</span>
-            <h1 className="display-serif">
-              Ebenezer
+            <div className="hero-status-bar">
+              <span className="status-beacon" aria-hidden="true" />
+              <span className="editorial-kicker">
+                CHAPTER 01 / 07 · OPEN TO INTERNSHIPS &amp; SOC ROLES
+              </span>
+            </div>
+
+            <h1 className="display-serif hero-fluid-heading">
+              <FluidKineticText text="Ebenezer" as="span" radius={140} strength={1.1} enableSound />
               <br />
-              <span className="gold-italic">Paul G.</span>
+              <FluidKineticText
+                text="Paul G."
+                as="span"
+                className="gold-italic"
+                radius={140}
+                strength={1.15}
+                enableSound
+              />
             </h1>
+
             <p className="editorial-lead">
-              Cybersecurity student &amp; aspiring <strong>Security Analyst</strong>. Move
-              your cursor to cast a gentle golden highlight, then scroll into{' '}
+              Cybersecurity student at <strong>Karunya Institute of Technology and Sciences</strong>{' '}
+              &amp; aspiring <strong>Security Analyst</strong>. Sweep across headings for fluid
+              kinetic motion, cast warm amber light over the portrait, and scroll into{' '}
               <em>Cyber Land</em>.
             </p>
+
+            <div className="hero-telemetry-pills">
+              <span className="telemetry-chip">SOC &amp; Threat Triage</span>
+              <span className="telemetry-chip">Kali Hyprland · Dual-Boot</span>
+              <span className="telemetry-chip">Singanallur · IST</span>
+            </div>
+
             <div className="hero-actions-row">
               <button
                 type="button"
@@ -373,8 +422,40 @@ export function App() {
                 <span>{jazzOn ? 'Jazz: Playing' : 'Play Lo-Fi Jazz'}</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              className="hero-scroll-horizon hoverable"
+              onClick={() => scrollToChapter('cyber-land')}
+              onMouseEnter={() => soundEngine.playHover()}
+            >
+              <span className="horizon-line" />
+              <span className="horizon-label">SCROLL TO DESCEND · 01 / 07</span>
+            </button>
           </motion.div>
         </section>
+
+        {/* Subtle Luxury Editorial Marquee Transition Band */}
+        <div className="editorial-marquee-strip" aria-hidden="true">
+          <div className="editorial-marquee-track">
+            {[0, 1].map((dup) => (
+              <div key={dup} className="editorial-marquee-seq">
+                <span>SOC ALERT TRIAGE</span>
+                <span className="m-dot">◆</span>
+                <span>PCAP &amp; DNS FORENSICS</span>
+                <span className="m-dot">◆</span>
+                <span>KALI LINUX HYPRLAND</span>
+                <span className="m-dot">◆</span>
+                <span>WAZUH &amp; SURICATA</span>
+                <span className="m-dot">◆</span>
+                <span>OWASP APPSEC</span>
+                <span className="m-dot">◆</span>
+                <span>DUAL-BOOT TELEMETRY</span>
+                <span className="m-dot">◆</span>
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* CHAPTER 2: CYBER LAND (Page 2 ends cleanly with Cyber Land + SOC Desk Island!) */}
         <section id="cyber-land" className="chapter">
@@ -387,7 +468,14 @@ export function App() {
           >
             <span className="editorial-kicker">02 // CYBER LAND · WORKSTATION</span>
             <h2 className="editorial-h2">
-              Command Desk &amp; <span className="gold-italic">Daily Ops</span>
+              <FluidKineticText text="Command Desk &" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText
+                text="Daily Ops"
+                as="span"
+                className="gold-italic"
+                radius={110}
+                strength={0.95}
+              />
             </h2>
             <p className="editorial-body">
               Studying Cybersecurity at{' '}
@@ -447,7 +535,7 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 3: SECURITY DOMAINS (Paired with 3D Gyroscopic Defense Lattice) */}
+        {/* CHAPTER 3: SECURITY DOMAINS (Paired with GLSL Morphing Core & Defense Lattice) */}
         <section id="focus" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
@@ -458,7 +546,14 @@ export function App() {
           >
             <span className="editorial-kicker">03 // TARGET SECURITY DOMAINS</span>
             <h2 className="editorial-h2">
-              Five Disciplines of <span className="gold-italic">Defense</span>
+              <FluidKineticText text="Five Disciplines of" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText
+                text="Defense"
+                as="span"
+                className="gold-italic"
+                radius={110}
+                strength={0.95}
+              />
             </h2>
             <p className="editorial-body">
               Building well-rounded analytical instincts across detection, packet craft,
@@ -474,7 +569,9 @@ export function App() {
                 >
                   <span className="row-index">{area.code}</span>
                   <div>
-                    <h3>{area.title}</h3>
+                    <h3>
+                      <FluidKineticText text={area.title} as="span" radius={95} strength={0.75} />
+                    </h3>
                     <p>{area.desc}</p>
                   </div>
                 </li>
@@ -483,7 +580,7 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 4: SELECTED LABS (Paired with 3D Floating Monolith Constellation) */}
+        {/* CHAPTER 4: SELECTED LABS (Paired with Floating Monolith Vault & Fiber Arcs) */}
         <section id="labs" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
@@ -494,7 +591,14 @@ export function App() {
           >
             <span className="editorial-kicker">04 // APPLIED LABS &amp; CASE STUDIES</span>
             <h2 className="editorial-h2">
-              Hands-On <span className="gold-italic">Practice</span>
+              <FluidKineticText text="Hands-On" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText
+                text="Practice"
+                as="span"
+                className="gold-italic"
+                radius={110}
+                strength={0.95}
+              />
             </h2>
 
             <div className="editorial-filter-row">
@@ -537,7 +641,9 @@ export function App() {
                     <span className="micro-label">{lab.category}</span>
                     <ArrowUpRight size={15} className="row-arrow" />
                   </div>
-                  <h3>{lab.title}</h3>
+                  <h3>
+                    <FluidKineticText text={lab.title} as="span" radius={95} strength={0.75} />
+                  </h3>
                   <p>{lab.summary}</p>
                 </article>
               ))}
@@ -545,7 +651,7 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 5: SECURITY ARSENAL (Paired with 3D Torus-Knot Matrix) */}
+        {/* CHAPTER 5: SECURITY ARSENAL (Paired with Fresnel Torus-Knot Matrix) */}
         <section id="arsenal" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
@@ -556,7 +662,14 @@ export function App() {
           >
             <span className="editorial-kicker">05 // SECURITY ARSENAL</span>
             <h2 className="editorial-h2">
-              Tooling &amp; <span className="gold-italic">Languages</span>
+              <FluidKineticText text="Tooling &" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText
+                text="Languages"
+                as="span"
+                className="gold-italic"
+                radius={110}
+                strength={0.95}
+              />
             </h2>
             <p className="editorial-body arsenal-hover-caption">
               {hoveredTool
@@ -594,7 +707,7 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 6: CORE DUMP (Paired with 3D Stacked Memory Slices) */}
+        {/* CHAPTER 6: CORE DUMP (Paired with Holographic Memory Slices + Laser Scan) */}
         <section id="coredump" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
@@ -605,7 +718,14 @@ export function App() {
           >
             <span className="editorial-kicker">06 // CORE DUMP · FIELD NOTES</span>
             <h2 className="editorial-h2">
-              Playbooks &amp; <span className="gold-italic">Observations</span>
+              <FluidKineticText text="Playbooks &" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText
+                text="Observations"
+                as="span"
+                className="gold-italic"
+                radius={110}
+                strength={0.95}
+              />
             </h2>
 
             <div className="editorial-labs-list">
@@ -623,7 +743,9 @@ export function App() {
                     <span className="micro-label">{entry.code}</span>
                     <span className="micro-label">{entry.readTime}</span>
                   </div>
-                  <h3>{entry.title}</h3>
+                  <h3>
+                    <FluidKineticText text={entry.title} as="span" radius={95} strength={0.75} />
+                  </h3>
                   <p>{entry.excerpt}</p>
                 </article>
               ))}
@@ -642,7 +764,14 @@ export function App() {
           >
             <span className="editorial-kicker">07 // ESTABLISH CONTACT</span>
             <h2 className="editorial-h2">
-              Available for <span className="gold-italic">Security Internships</span>
+              <FluidKineticText text="Available for" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText
+                text="Security Internships"
+                as="span"
+                className="gold-italic"
+                radius={110}
+                strength={0.95}
+              />
             </h2>
             <p className="editorial-body">
               Based in{' '}
