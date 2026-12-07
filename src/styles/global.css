@@ -446,6 +446,37 @@ html[data-theme='light'] .zoop-layer-accent {
   transition: border-color 0.35s var(--ease-grand), box-shadow 0.45s var(--ease-grand);
 }
 
+/* Frameless Surreal World HUD — floats inside the 3D scene without webpage card boxes */
+.realm-hud {
+  pointer-events: auto;
+  position: relative;
+  border-left: 1px solid rgba(var(--gold-rgb), 0.34);
+  background: radial-gradient(
+    ellipse at 18% 50%,
+    rgba(10, 8, 7, 0.72) 0%,
+    rgba(10, 8, 7, 0.44) 58%,
+    rgba(10, 8, 7, 0.0) 100%
+  );
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme='light'] .realm-hud {
+  background: radial-gradient(
+    ellipse at 18% 50%,
+    rgba(247, 244, 237, 0.84) 0%,
+    rgba(247, 244, 237, 0.52) 60%,
+    rgba(247, 244, 237, 0.0) 100%
+  );
+  text-shadow: 0 1px 10px rgba(247, 244, 237, 0.65);
+}
+
+.realm-hud-hero {
+  padding-top: 1.5rem;
+  padding-bottom: 1.65rem;
+}
+
 .hero-editorial-block {
   max-width: 520px;
   padding: 2rem 2.2rem;
@@ -453,8 +484,8 @@ html[data-theme='light'] .zoop-layer-accent {
 
 .chapter-panel {
   width: 100%;
-  max-width: 575px;
-  padding: 2.25rem 2.35rem;
+  max-width: 550px;
+  padding: 2.1rem 2.25rem;
 }
 
 .editorial-kicker {
@@ -1281,53 +1312,6 @@ html[data-theme='light'] .horizon-label {
   color: var(--gold-dark);
 }
 
-/* === EDITORIAL MARQUEE STRIP === */
-.editorial-marquee-strip {
-  position: relative;
-  z-index: 6;
-  overflow: hidden;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  background: rgba(24, 19, 16, 0.52);
-  backdrop-filter: blur(12px);
-  padding: 0.7rem 0;
-}
-
-html[data-theme='light'] .editorial-marquee-strip {
-  background: rgba(247, 244, 237, 0.72);
-}
-
-.editorial-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marqueeScroll 32s linear infinite;
-}
-
-.editorial-marquee-seq {
-  display: flex;
-  align-items: center;
-  gap: 1.45rem;
-  padding-right: 1.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.2em;
-  color: var(--text-muted);
-}
-
-.editorial-marquee-seq .m-dot {
-  color: var(--gold);
-  font-size: 0.55rem;
-}
-
-@keyframes marqueeScroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* === VERTICAL CHAPTER PROGRESS RAIL === */
 .chapter-rail {
   position: fixed;
@@ -1451,29 +1435,29 @@ html[data-theme='light'] .rail-pip:hover .rail-index {
 
 .card-3d-label {
   pointer-events: auto;
-  width: 164px;
+  width: 142px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.18rem;
+  gap: 0.16rem;
   background: none;
   border: none;
-  padding: 0.35rem 0.5rem;
+  padding: 0.3rem 0.42rem;
   text-align: left;
   color: var(--text);
 }
 
 .card-3d-label span {
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.14em;
+  font-size: 8px;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--gold-light);
 }
 
 .card-3d-label strong {
   font-family: var(--font-serif);
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.15;
   color: #f4efe8;

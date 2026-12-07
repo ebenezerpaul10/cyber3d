@@ -76,13 +76,16 @@ const SportsCarGLTF: React.FC<{ speedRef: React.MutableRefObject<number>; steerR
   return <primitive object={cloned} scale={0.44} />;
 };
 
+export type RobotGait = 'Walk' | 'Run' | 'Jump' | 'Idle';
+
 // === POLY PIZZA CC0 ANIMATED RIGGED ROBOT (robot.glb by Quaternius) ===
 export const AnimatedRobotMascot: React.FC<{
-  activeAnim: 'Idle' | 'Jump' | 'Walk';
+  activeAnim: RobotGait;
   onInteract?: () => void;
 }> = ({ activeAnim, onInteract }) => {
   const { scene, animations } = useGLTF('./models/robot.glb');
   const groupRef = useRef<THREE.Group>(null);
+  const bodyBobRef = useRef<THREE.Group>(null);
   const { actions } = useAnimations(animations, groupRef);
   const [normScale, setNormScale] = React.useState(1);
 
@@ -103,9 +106,31 @@ export const AnimatedRobotMascot: React.FC<{
     if (!actions) return;
     const key = Object.keys(actions).find((k) => k.endsWith(`|${activeAnim}`)) || Object.keys(actions)[0];
     if (!key) return;
-    Object.values(actions).forEach((a) => a?.fadeOut(0.25));
-    actions[key]?.reset().fadeIn(0.25).play();
+    Object.values(actions).forEach((a) => a?.fadeOut(0.28));
+    const act = actions[key];
+    if (act) {
+      act.timeScale = activeAnim === 'Run' ? 1.25 : activeAnim === 'Walk' ? 1.15 : 1.0;
+      act.reset().fadeIn(0.28).play();
+    }
   }, [actions, activeAnim]);
+
+  useFrame(({ clock }) => {
+    if (!bodyBobRef.current) return;
+    const t = clock.getElapsedTime();
+    if (activeAnim === 'Walk') {
+      bodyBobRef.current.position.y = Math.abs(Math.sin(t * 7.2)) * 0.045;
+      bodyBobRef.current.rotation.z = Math.sin(t * 3.6) * 0.035;
+      bodyBobRef.current.rotation.x = 0.06;
+    } else if (activeAnim === 'Run') {
+      bodyBobRef.current.position.y = Math.abs(Math.sin(t * 10.4)) * 0.08;
+      bodyBobRef.current.rotation.z = Math.sin(t * 5.2) * 0.05;
+      bodyBobRef.current.rotation.x = 0.14;
+    } else {
+      bodyBobRef.current.position.y = THREE.MathUtils.lerp(bodyBobRef.current.position.y, 0, 0.12);
+      bodyBobRef.current.rotation.z = THREE.MathUtils.lerp(bodyBobRef.current.rotation.z, 0, 0.12);
+      bodyBobRef.current.rotation.x = THREE.MathUtils.lerp(bodyBobRef.current.rotation.x, 0, 0.12);
+    }
+  });
 
   return (
     <group
@@ -116,7 +141,9 @@ export const AnimatedRobotMascot: React.FC<{
         onInteract?.();
       }}
     >
-      <primitive object={scene} scale={normScale} />
+      <group ref={bodyBobRef}>
+        <primitive object={scene} scale={normScale} />
+      </group>
     </group>
   );
 };
@@ -142,6 +169,11 @@ export const BrunoRoverWorldChapter3D: React.FC<{
   const rootRef = useRef<THREE.Group>(null);
   const carGroupRef = useRef<THREE.Group>(null);
   const ringsRef = useRef<Array<THREE.Mesh | null>>([]);
+  const wakeOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
+  const wakeHistory = useRef<Array<{ x: number; z: number; life: number }>>(
+    Array.from({ length: 18 }, () => ({ x: 0, z: 0.6, life: 0 }))
+  );
+  const wakeCursor = useRef(0);
   const carState = useRef({ x: 0, z: 0.6, heading: Math.PI, speed: 0, steer: 0 });
   const speedValRef = useRef(0);
   const steerValRef = useRef(0);
@@ -218,6 +250,26 @@ export const BrunoRoverWorldChapter3D: React.FC<{
       carGroupRef.current.rotation.y = st.heading;
     }
 
+    // Spawn luminous tire-wake embers when driving
+    if (Math.abs(st.speed) > 0.45) {
+      const idx = wakeCursor.current % wakeHistory.current.length;
+      wakeCursor.current += 1;
+      wakeHistory.current[idx] = {
+        x: st.x - Math.sin(st.heading) * 0.72 + (Math.random() - 0.5) * 0.25,
+        z: st.z - Math.cos(st.heading) * 0.72 + (Math.random() - 0.5) * 0.25,
+        life: 1.0,
+      };
+    }
+    wakeHistory.current.forEach((pt, i) => {
+      pt.life = Math.max(0, pt.life - dt * 1.5);
+      const m = wakeOrbsRef.current[i];
+      if (m) {
+        m.position.set(pt.x, 0.09 + (1 - pt.life) * 0.18, pt.z);
+        m.scale.setScalar(Math.max(0.001, pt.life * 0.85));
+        m.visible = pt.life > 0.03;
+      }
+    });
+
     // Zone proximity check
     for (const z of DRIVE_ZONES) {
       if (Math.hypot(st.x - z.x, st.z - z.z) < 1.15) {
@@ -243,24 +295,38 @@ export const BrunoRoverWorldChapter3D: React.FC<{
       <pointLight position={[-3, 3, 2]} intensity={2.6} color={GOLD_LIGHT} />
       <pointLight position={[3, 2, -2]} intensity={1.8} color="#38bdf8" />
 
-      {/* Arena Floor Slab & Grid */}
-      <mesh position={[0, -0.06, 0]} receiveShadow>
-        <boxGeometry args={[9.6, 0.12, 9.0]} />
-        <meshStandardMaterial color="#18120f" roughness={0.62} metalness={0.28} />
+      {/* Surreal Wide Desert-Grid Expanse fading smoothly into fog */}
+      <mesh position={[0, -0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[28, 28]} />
+        <meshStandardMaterial color="#120d0b" roughness={0.68} metalness={0.22} />
       </mesh>
-      <gridHelper args={[9.2, 18, GOLD, '#2c231c']} position={[0, 0.01, 0]} />
+      <gridHelper args={[24, 44, GOLD, '#251d17']} position={[0, 0.01, 0]} />
 
-      {/* Perimeter Golden Boundary Rails */}
-      <mesh position={[0, 0.08, -4.45]}>
-        <boxGeometry args={[9.5, 0.14, 0.08]} />
-        <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.6} />
+      {/* Subtle Arena Boundary Hairline Frame */}
+      <mesh position={[0, 0.04, -4.45]}>
+        <boxGeometry args={[9.2, 0.06, 0.04]} />
+        <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.8} />
       </mesh>
-      <mesh position={[0, 0.08, 4.45]}>
-        <boxGeometry args={[9.5, 0.14, 0.08]} />
-        <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.6} />
+      <mesh position={[0, 0.04, 4.45]}>
+        <boxGeometry args={[9.2, 0.06, 0.04]} />
+        <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.8} />
       </mesh>
 
-      {/* 5 Interactive Beacon Zones */}
+      {/* Luminous Tire Drift Trail */}
+      {wakeHistory.current.map((_, i) => (
+        <mesh
+          key={i}
+          ref={(el) => {
+            wakeOrbsRef.current[i] = el;
+          }}
+          visible={false}
+        >
+          <sphereGeometry args={[0.075, 8, 8]} />
+          <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.65} blending={THREE.AdditiveBlending} />
+        </mesh>
+      ))}
+
+      {/* 5 Interactive Beacon Zones + Vertical Light Beams */}
       {DRIVE_ZONES.map((zone, idx) => {
         const isCurrent = activeZoneId === zone.id;
         return (
@@ -279,8 +345,20 @@ export const BrunoRoverWorldChapter3D: React.FC<{
               }}
               rotation={[-Math.PI / 2, 0, 0]}
             >
-              <ringGeometry args={[0.72, isCurrent ? 0.96 : 0.86, 32]} />
-              <meshBasicMaterial color={zone.color} transparent opacity={isCurrent ? 0.92 : 0.45} side={THREE.DoubleSide} />
+              <ringGeometry args={[0.72, isCurrent ? 0.98 : 0.86, 36]} />
+              <meshBasicMaterial color={zone.color} transparent opacity={isCurrent ? 0.94 : 0.48} side={THREE.DoubleSide} />
+            </mesh>
+            {/* Vertical Surreal Holographic Pillar */}
+            <mesh position={[0, 1.45, 0]}>
+              <cylinderGeometry args={[0.04, isCurrent ? 0.42 : 0.25, 2.9, 20, 1, true]} />
+              <meshBasicMaterial
+                color={zone.color}
+                transparent
+                opacity={isCurrent ? 0.16 : 0.06}
+                side={THREE.DoubleSide}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+              />
             </mesh>
             <mesh position={[0, 0.48, 0]}>
               <octahedronGeometry args={[isCurrent ? 0.2 : 0.13, 0]} />
@@ -321,8 +399,7 @@ export const BrunoRoverWorldChapter3D: React.FC<{
         >
           <SportsCarGLTF speedRef={speedValRef} steerRef={steerValRef} />
         </Suspense>
-        {/* Subtle Headlight Glow */}
-        <pointLight position={[0, 0.45, 0.9]} intensity={1.8} distance={3.8} color="#fff3d1" />
+        <pointLight position={[0, 0.45, 0.9]} intensity={2.1} distance={4.5} color="#fff3d1" />
       </group>
     </group>
   );

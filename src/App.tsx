@@ -33,7 +33,7 @@ import { CustomCursor } from './components/CustomCursor';
 import { FluidKineticText } from './components/FluidKineticText';
 import { ZoopText } from './components/ZoopText';
 import { CyberFocusKey, Unified3DStage } from './components/Unified3DStage';
-import { DRIVE_ZONES, DriveControlState } from './components/DriveWorldComponents';
+import { DRIVE_ZONES, DriveControlState, RobotGait } from './components/DriveWorldComponents';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { soundEngine } from './utils/soundEngine';
 
@@ -112,6 +112,15 @@ export function App() {
   const [hoveredTool, setHoveredTool] = useState<{ name: string; role: string } | null>(null);
   const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
   const [splineLabOpen, setSplineLabOpen] = useState(false);
+
+  // Act 6: Infinite-Loop Walking Robo Spidey
+  const [robotGait, setRobotGait] = useState<RobotGait>('Walk');
+  const cycleRobotGait = () => {
+    soundEngine.playClick();
+    setRobotGait((prev) =>
+      prev === 'Walk' ? 'Run' : prev === 'Run' ? 'Jump' : prev === 'Jump' ? 'Idle' : 'Walk'
+    );
+  };
 
   // Audio, Terminal & Contact
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -335,6 +344,8 @@ export function App() {
           activeDriveZone={activeDriveZone}
           onDriveZoneEnter={setActiveDriveZone}
           onAutopilotArrive={() => setAutopilotTarget(null)}
+          robotGait={robotGait}
+          onCycleRobotGait={cycleRobotGait}
         />
       </StageErrorBoundary>
 
@@ -443,12 +454,12 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* === 6-WORLD INTERACTIVE PORTFOLIO === */}
+      {/* === 6-WORLD SURREAL EXPEDITION === */}
       <main className="editorial-main">
         {/* ACT I: 01 PORTRAIT (KEPT SAFE) */}
         <section id="home" className="chapter chapter-hero">
           <motion.div
-            className="hero-editorial-block glass-card"
+            className="hero-editorial-block realm-hud realm-hud-hero"
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, ease: GRAND_EASE }}
@@ -460,7 +471,7 @@ export function App() {
             <div className="hero-status-bar">
               <span className="status-beacon" aria-hidden="true" />
               <span className="editorial-kicker">
-                CHAPTER 01 / 06 · OPEN TO INTERNSHIPS &amp; SOC ROLES
+                REALM 01 // THE SANCTUARY · OPEN TO INTERNSHIPS &amp; SOC ROLES
               </span>
             </div>
 
@@ -479,8 +490,8 @@ export function App() {
 
             <p className="editorial-lead">
               Cybersecurity student at <strong>{PROFILE.education.institution}</strong> &amp;
-              aspiring <strong>Security Analyst</strong>. Explore an interactive SOC island, a
-              3D Solar System, GLSL particle labs, and a drivable cyber world.
+              aspiring <strong>Security Analyst</strong>. Drift across a levitating SOC citadel, a
+              3D Solar System, GLSL resonance labs, a drivable expanse, and an endless horizon.
             </p>
 
             <div className="hero-telemetry-pills">
@@ -519,41 +530,21 @@ export function App() {
               onMouseEnter={() => soundEngine.playHover()}
             >
               <span className="horizon-line" />
-              <span className="horizon-label">SCROLL TO DESCEND · 01 / 06</span>
+              <span className="horizon-label">DESCEND INTO THE WORLDS · 01 / 06</span>
             </button>
           </motion.div>
         </section>
 
-        {/* Marquee Strip */}
-        <div className="editorial-marquee-strip" aria-hidden="true">
-          <div className="editorial-marquee-track">
-            {[0, 1].map((dup) => (
-              <div key={dup} className="editorial-marquee-seq">
-                <span>INTERACTIVE SOC ISLAND</span>
-                <span className="m-dot">◆</span>
-                <span>3D SOLAR SYSTEM DOMAINS</span>
-                <span className="m-dot">◆</span>
-                <span>GLSL PARTICLE SPHERE LABS</span>
-                <span className="m-dot">◆</span>
-                <span>DRIVABLE CYBER WORLD</span>
-                <span className="m-dot">◆</span>
-                <span>KALI HYPRLAND + WINDOWS</span>
-                <span className="m-dot">◆</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ACT II: 02 CYBER LAND (KEPT SAFE + EVELYN HSIAO INTERACTIVE ROOM CAMERA FLY-TO) */}
+        {/* ACT II: 02 CYBER LAND (KEPT SAFE + INTERACTIVE ROOM CAMERA FLY-TO) */}
         <section id="cyber-land" className="chapter">
           <motion.div
-            className="chapter-panel glass-card"
+            className="chapter-panel realm-hud"
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">02 // CYBER LAND · INTERACTIVE STATION</span>
+            <span className="editorial-kicker">REALM 02 // FLOATING SOC CITADEL</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Command Desk &" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -653,16 +644,16 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* ACT III: 03 SOLAR SYSTEM & GALAXY (CodeItAlone/3D-portfolio) */}
+        {/* ACT III: 03 SOLAR SYSTEM & GALAXY */}
         <section id="galaxy" className="chapter">
           <motion.div
-            className="chapter-panel glass-card"
+            className="chapter-panel realm-hud"
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">03 // SOLAR SYSTEM &amp; SPIRAL GALAXY</span>
+            <span className="editorial-kicker">REALM 03 // ASTRAL ORBIT · SECURITY DOMAINS</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Five Orbiting" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -708,13 +699,13 @@ export function App() {
         {/* ACT IV: 04 GLSL PARTICLE SPHERE & 3D FLOATING PROJECT CARDS */}
         <section id="labs" className="chapter">
           <motion.div
-            className="chapter-panel glass-card"
+            className="chapter-panel realm-hud"
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">04 // GLSL PARTICLE SPHERE · CASE STUDIES</span>
+            <span className="editorial-kicker">REALM 04 // RESONANCE SPHERE · CASE STUDIES</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Interactive" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -773,13 +764,13 @@ export function App() {
         {/* ACT V: 05 BRUNO SIMON DRIVABLE 3D WORLD (POLY PIZZA CAR + ARSENAL + CORE DUMP) */}
         <section id="drive" className="chapter">
           <motion.div
-            className="chapter-panel glass-card"
+            className="chapter-panel realm-hud"
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">05 // BRUNO SIMON CYBER ARENA · WASD TO DRIVE</span>
+            <span className="editorial-kicker">REALM 05 // ENDLESS GRID · WASD TO DRIVE</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Drive the" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -949,16 +940,16 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* ACT VI: 06 CONTACT & PARTICLE WAVE OBSERVATORY + ANIMATED ROBOT MASCOT */}
+        {/* ACT VI: 06 INFINITE HORIZON & WALKING ROBO SPIDEY */}
         <section id="contact" className="chapter chapter-contact">
           <motion.div
-            className="chapter-panel glass-card"
+            className="chapter-panel realm-hud"
             initial={{ opacity: 0, y: 32 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">06 // PARTICLE MATRIX &amp; ROBOT SENTINEL</span>
+            <span className="editorial-kicker">REALM 06 // THE INFINITE HORIZON</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Available for" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -974,9 +965,26 @@ export function App() {
               <strong>
                 {PROFILE.location.neighborhood}, {PROFILE.location.city}
               </strong>{' '}
-              ({PROFILE.location.tzLabel}). Click the animated 3D Robot Mascot on the particle
-              grid to switch its animation states, or reach out directly below.
+              ({PROFILE.location.tzLabel}). Robo Spidey traverses this endless terrain in a locked
+              stride loop — click it or switch its gait below, or reach out directly.
             </p>
+
+            <div className="editorial-filter-row">
+              {(['Walk', 'Run', 'Jump', 'Idle'] as const).map((gait) => (
+                <button
+                  key={gait}
+                  type="button"
+                  className={`editorial-chip hoverable ${robotGait === gait ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setRobotGait(gait);
+                  }}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  Spidey: {gait}
+                </button>
+              ))}
+            </div>
 
             <div className="hero-actions-row">
               <button
