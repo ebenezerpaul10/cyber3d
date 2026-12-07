@@ -1421,6 +1421,148 @@ html[data-theme='light'] .rail-pip:hover .rail-index {
   border: 0;
 }
 
+/* === 3D SCENE WORLD-SPACE PINS & FLOATING LABELS (my-3d-resume / Labs) === */
+.scene-pin-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--gold-rgb), 0.5);
+  background: rgba(18, 14, 12, 0.85);
+  backdrop-filter: blur(10px);
+  color: var(--gold-light);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  transition: transform 0.25s var(--ease-grand), border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.scene-pin-pill:hover,
+.scene-pin-pill.is-focused {
+  transform: scale(1.08);
+  border-color: var(--gold-light);
+  background: rgba(185, 138, 61, 0.25);
+  color: #ffffff;
+}
+
+.card-3d-label {
+  pointer-events: auto;
+  width: 164px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  background: none;
+  border: none;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  color: var(--text);
+}
+
+.card-3d-label span {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+.card-3d-label strong {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #f4efe8;
+}
+
+.hairline-row.is-focused-domain {
+  padding-left: 0.65rem;
+  border-left: 2px solid var(--gold);
+  background: rgba(var(--gold-rgb), 0.06);
+}
+
+/* === BRUNO SIMON CYBER DRIVE HUD & BEACON TAGS === */
+.drive-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0 1.25rem;
+  flex-wrap: wrap;
+}
+
+.drive-dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.45rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(var(--gold-rgb), 0.05);
+}
+
+.dpad-mid {
+  display: flex;
+  gap: 0.28rem;
+}
+
+.dpad-btn {
+  width: 32px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-deep);
+  color: var(--text);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.dpad-btn:hover,
+.dpad-btn:active {
+  border-color: var(--gold);
+  background: rgba(var(--gold-rgb), 0.22);
+  color: var(--gold-light);
+}
+
+.drive-zone-pills {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.drive-zone-card {
+  padding: 1rem 1.15rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(var(--gold-rgb), 0.04);
+}
+
+.drive-beacon-label {
+  pointer-events: auto;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--gold-rgb), 0.45);
+  background: rgba(18, 14, 12, 0.84);
+  color: var(--gold-light);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.drive-beacon-label.is-active {
+  border-color: var(--gold-light);
+  background: rgba(185, 138, 61, 0.3);
+  color: #ffffff;
+}
+
 /* Reduced Motion Guard */
 @media (prefers-reduced-motion: reduce) {
   html {

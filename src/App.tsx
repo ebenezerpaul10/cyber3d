@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sun,
@@ -14,6 +14,12 @@ import {
   Sparkles,
   ArrowDown,
   ArrowUpRight,
+  RotateCcw,
+  Navigation,
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   CORE_DUMP_ENTRIES,
@@ -26,7 +32,8 @@ import {
 import { CustomCursor } from './components/CustomCursor';
 import { FluidKineticText } from './components/FluidKineticText';
 import { ZoopText } from './components/ZoopText';
-import { Unified3DStage } from './components/Unified3DStage';
+import { CyberFocusKey, Unified3DStage } from './components/Unified3DStage';
+import { DRIVE_ZONES, DriveControlState } from './components/DriveWorldComponents';
 import { TerminalDrawer } from './components/TerminalDrawer';
 import { soundEngine } from './utils/soundEngine';
 
@@ -57,11 +64,10 @@ class StageErrorBoundary extends React.Component<
 const NAV_ITEMS = [
   { id: 'home', label: '01 Portrait' },
   { id: 'cyber-land', label: '02 Cyber Land' },
-  { id: 'focus', label: '03 Focus' },
-  { id: 'labs', label: '04 Labs' },
-  { id: 'arsenal', label: '05 Arsenal' },
-  { id: 'coredump', label: '06 Core Dump' },
-  { id: 'contact', label: '07 Contact' },
+  { id: 'galaxy', label: '03 Solar System' },
+  { id: 'labs', label: '04 GLSL Labs' },
+  { id: 'drive', label: '05 Cyber Drive' },
+  { id: 'contact', label: '06 Observatory' },
 ];
 
 export function App() {
@@ -81,17 +87,38 @@ export function App() {
   const [scrolledHeader, setScrolledHeader] = useState(false);
   const [heroScrollRatio, setHeroScrollRatio] = useState(0);
   const [transitionVeil, setTransitionVeil] = useState(false);
+
+  // Act 2: Cyber Land interactive camera fly-to (my-3d-resume)
+  const [cyberFocusKey, setCyberFocusKey] = useState<CyberFocusKey>(null);
+  const [hotspotToast, setHotspotToast] = useState<string | null>(null);
+
+  // Act 3: Solar System domain selection (CodeItAlone)
+  const [focusedDomainIdx, setFocusedDomainIdx] = useState(0);
+
+  // Act 4: Labs & GLSL Particle Sphere
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeLab, setActiveLab] = useState<LabProject | null>(null);
-  const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
+
+  // Act 5: Bruno Simon Drivable Car World
+  const driveControlsRef = useRef<DriveControlState>({
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+  });
+  const [activeDriveZone, setActiveDriveZone] = useState<string>(DRIVE_ZONES[0].id);
+  const [autopilotTarget, setAutopilotTarget] = useState<{ x: number; z: number } | null>(null);
+  const [arrowsDriveEnabled, setArrowsDriveEnabled] = useState(false);
   const [hoveredTool, setHoveredTool] = useState<{ name: string; role: string } | null>(null);
+  const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
+  const [splineLabOpen, setSplineLabOpen] = useState(false);
+
+  // Audio, Terminal & Contact
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [jazzOn, setJazzOn] = useState(true);
   const [sfxOn, setSfxOn] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [hotspotToast, setHotspotToast] = useState<string | null>(null);
-  const [splineLabOpen, setSplineLabOpen] = useState(false);
-  const jazzWantedRef = React.useRef(true);
+  const jazzWantedRef = useRef(true);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -152,7 +179,7 @@ export function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Scroll parallax, floating pill header state & smooth editorial chapter tracking
+  // Scroll tracking across the 6 chapters
   useEffect(() => {
     const ids = NAV_ITEMS.map((item) => item.id);
     let lastChapter = 'home';
@@ -175,6 +202,7 @@ export function App() {
       }
 
       if (current !== lastChapter) {
+        if (lastChapter === 'cyber-land') setCyberFocusKey(null);
         lastChapter = current;
         setActiveNav(current);
       }
@@ -183,6 +211,48 @@ export function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // WASD (+ optional Arrow keys) controls for Cyber Drive car
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent, down: boolean) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      const k = e.key.toLowerCase();
+      if (k === 'w') driveControlsRef.current.up = down;
+      else if (k === 's') driveControlsRef.current.down = down;
+      else if (k === 'a') driveControlsRef.current.left = down;
+      else if (k === 'd') driveControlsRef.current.right = down;
+      else if (arrowsDriveEnabled) {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          driveControlsRef.current.up = down;
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          driveControlsRef.current.down = down;
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          driveControlsRef.current.left = down;
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          driveControlsRef.current.right = down;
+        }
+      }
+
+      if (down && (k === 'w' || k === 'a' || k === 's' || k === 'd')) {
+        setAutopilotTarget(null);
+      }
+    };
+
+    const onDown = (e: KeyboardEvent) => handleKey(e, true);
+    const onUp = (e: KeyboardEvent) => handleKey(e, false);
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+    };
+  }, [arrowsDriveEnabled]);
 
   const handleToggleTheme = (next?: 'light' | 'dark') => {
     soundEngine.playClick();
@@ -199,6 +269,7 @@ export function App() {
     const next = !sfxOn;
     soundEngine.setSfxEnabled(next);
     setSfxOn(next);
+    if (next) soundEngine.playClick();
   };
 
   const handleCopyEmail = async () => {
@@ -206,27 +277,35 @@ export function App() {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
       setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2000);
+      window.setTimeout(() => setCopiedEmail(false), 2200);
     } catch {
       window.location.href = `mailto:${PROFILE.email}`;
     }
   };
 
-  const handleHotspotInspect = (label: string) => {
-    setHotspotToast(label);
-    setTimeout(() => setHotspotToast(null), 3200);
+  const handleSelectCyberFocus = (key: CyberFocusKey, label?: string) => {
+    setCyberFocusKey(key);
+    if (label) {
+      setHotspotToast(label);
+      window.setTimeout(() => setHotspotToast(null), 2600);
+    }
   };
 
   const scrollToChapter = (id: string) => {
     soundEngine.playClick();
-    if (id !== activeNav) {
-      setTransitionVeil(true);
-      setTimeout(() => setTransitionVeil(false), 520);
-    }
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    setTransitionVeil(true);
+    window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+      window.setTimeout(() => setTransitionVeil(false), 450);
+    }, 110);
+  };
+
+  const driveToZone = (zoneId: string) => {
+    const found = DRIVE_ZONES.find((z) => z.id === zoneId);
+    if (!found) return;
+    soundEngine.playClick();
+    setActiveDriveZone(zoneId);
+    setAutopilotTarget({ x: found.x, z: found.z });
   };
 
   const filteredLabs =
@@ -234,19 +313,32 @@ export function App() {
       ? LAB_PROJECTS
       : LAB_PROJECTS.filter((p) => p.category === selectedCategory);
 
+  const activeSkillGroup = SKILL_GROUPS.find((g) => g.category === activeDriveZone);
+
   return (
     <div className="editorial-shell">
       <CustomCursor />
 
-      {/* Ambient radial gold glow + subtle SVG noise grain */}
       <div className="ambient-gold-glow" aria-hidden="true" />
 
-      {/* 6-Chapter 3D Stage */}
+      {/* 6-World 3D Stage */}
       <StageErrorBoundary>
-        <Unified3DStage theme={theme} onInspectHotspot={handleHotspotInspect} />
+        <Unified3DStage
+          theme={theme}
+          cyberFocusKey={cyberFocusKey}
+          onSelectCyberFocus={handleSelectCyberFocus}
+          focusedDomainIdx={focusedDomainIdx}
+          onSelectDomain={setFocusedDomainIdx}
+          onOpenLab={setActiveLab}
+          driveControlsRef={driveControlsRef}
+          autopilotTarget={autopilotTarget}
+          activeDriveZone={activeDriveZone}
+          onDriveZoneEnter={setActiveDriveZone}
+          onAutopilotArrive={() => setAutopilotTarget(null)}
+        />
       </StageErrorBoundary>
 
-      {/* Luxury Editorial Chapter Transition Veil */}
+      {/* Editorial Transition Veil */}
       <AnimatePresence>
         {transitionVeil && (
           <motion.div
@@ -262,7 +354,7 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Floating Pill Header (Luxury Editorial Spec) */}
+      {/* Floating Pill Header */}
       <header className="pill-header-wrap">
         <div className={`floating-pill-header ${scrolledHeader ? 'is-scrolled' : ''}`}>
           <button
@@ -307,7 +399,7 @@ export function App() {
               className="theme-pill-btn hoverable"
               onClick={() => handleToggleTheme()}
               onMouseEnter={() => soundEngine.playHover()}
-              aria-label="Toggle Light Cream and Dark Obsidian Theme"
+              aria-label="Toggle Paper and Obsidian Theme"
             >
               {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
               <span>{theme === 'dark' ? 'PAPER' : 'OBSIDIAN'}</span>
@@ -316,7 +408,7 @@ export function App() {
         </div>
       </header>
 
-      {/* Minimal Right-Edge Vertical Chapter Progress Rail */}
+      {/* Right-Edge Vertical Chapter Progress Rail */}
       <aside className="chapter-rail" aria-label="Chapter Progress">
         {NAV_ITEMS.map((item, idx) => {
           const isActive = activeNav === item.id;
@@ -325,10 +417,7 @@ export function App() {
               key={item.id}
               type="button"
               className={`rail-pip hoverable ${isActive ? 'is-active' : ''}`}
-              onClick={() => {
-                soundEngine.playClick();
-                scrollToChapter(item.id);
-              }}
+              onClick={() => scrollToChapter(item.id)}
               onMouseEnter={() => soundEngine.playHover()}
               title={item.label}
             >
@@ -349,14 +438,14 @@ export function App() {
             exit={{ opacity: 0, y: -12 }}
           >
             <Sparkles size={14} />
-            <span>3D Inspect — {hotspotToast}</span>
+            <span>Camera Focused — {hotspotToast}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* === SPACIOUS 7-CHAPTER EDITORIAL EXPERIENCE === */}
+      {/* === 6-WORLD INTERACTIVE PORTFOLIO === */}
       <main className="editorial-main">
-        {/* CHAPTER 1: ARCHITECTURAL 3D PORTRAIT OPENING (Steady 3D Portrait + Fluid Kinetic Type) */}
+        {/* ACT I: 01 PORTRAIT (KEPT SAFE) */}
         <section id="home" className="chapter chapter-hero">
           <motion.div
             className="hero-editorial-block glass-card"
@@ -371,7 +460,7 @@ export function App() {
             <div className="hero-status-bar">
               <span className="status-beacon" aria-hidden="true" />
               <span className="editorial-kicker">
-                CHAPTER 01 / 07 · OPEN TO INTERNSHIPS &amp; SOC ROLES
+                CHAPTER 01 / 06 · OPEN TO INTERNSHIPS &amp; SOC ROLES
               </span>
             </div>
 
@@ -389,10 +478,9 @@ export function App() {
             </h1>
 
             <p className="editorial-lead">
-              Cybersecurity student at <strong>Karunya Institute of Technology and Sciences</strong>{' '}
-              &amp; aspiring <strong>Security Analyst</strong>. Sweep across headings for fluid
-              kinetic motion, cast warm amber light over the portrait, and scroll into{' '}
-              <em>Cyber Land</em>.
+              Cybersecurity student at <strong>{PROFILE.education.institution}</strong> &amp;
+              aspiring <strong>Security Analyst</strong>. Explore an interactive SOC island, a
+              3D Solar System, GLSL particle labs, and a drivable cyber world.
             </p>
 
             <div className="hero-telemetry-pills">
@@ -431,34 +519,32 @@ export function App() {
               onMouseEnter={() => soundEngine.playHover()}
             >
               <span className="horizon-line" />
-              <span className="horizon-label">SCROLL TO DESCEND · 01 / 07</span>
+              <span className="horizon-label">SCROLL TO DESCEND · 01 / 06</span>
             </button>
           </motion.div>
         </section>
 
-        {/* Subtle Luxury Editorial Marquee Transition Band */}
+        {/* Marquee Strip */}
         <div className="editorial-marquee-strip" aria-hidden="true">
           <div className="editorial-marquee-track">
             {[0, 1].map((dup) => (
               <div key={dup} className="editorial-marquee-seq">
-                <span>SOC ALERT TRIAGE</span>
+                <span>INTERACTIVE SOC ISLAND</span>
                 <span className="m-dot">◆</span>
-                <span>PCAP &amp; DNS FORENSICS</span>
+                <span>3D SOLAR SYSTEM DOMAINS</span>
                 <span className="m-dot">◆</span>
-                <span>KALI LINUX HYPRLAND</span>
+                <span>GLSL PARTICLE SPHERE LABS</span>
                 <span className="m-dot">◆</span>
-                <span>WAZUH &amp; SURICATA</span>
+                <span>DRIVABLE CYBER WORLD</span>
                 <span className="m-dot">◆</span>
-                <span>OWASP APPSEC</span>
-                <span className="m-dot">◆</span>
-                <span>DUAL-BOOT TELEMETRY</span>
+                <span>KALI HYPRLAND + WINDOWS</span>
                 <span className="m-dot">◆</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* CHAPTER 2: CYBER LAND (Page 2 ends cleanly with Cyber Land + SOC Desk Island!) */}
+        {/* ACT II: 02 CYBER LAND (KEPT SAFE + EVELYN HSIAO INTERACTIVE ROOM CAMERA FLY-TO) */}
         <section id="cyber-land" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
@@ -467,7 +553,7 @@ export function App() {
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">02 // CYBER LAND · WORKSTATION</span>
+            <span className="editorial-kicker">02 // CYBER LAND · INTERACTIVE STATION</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Command Desk &" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -479,16 +565,47 @@ export function App() {
               />
             </h2>
             <p className="editorial-body">
-              Studying Cybersecurity at{' '}
-              <strong>{PROFILE.education.institution}</strong> from{' '}
+              Studying Cybersecurity at <strong>{PROFILE.education.institution}</strong> from{' '}
               <strong>
                 {PROFILE.location.neighborhood}, {PROFILE.location.city}
               </strong>
-              . I operate a dual-boot workstation pairing{' '}
-              <strong>{PROFILE.osSetup.primary}</strong> for packet &amp; recon workflows
-              with <strong>{PROFILE.osSetup.secondary}</strong> for endpoint and event
-              telemetry.
+              . Click any 3D pin on the island (or below) to fly the camera right up to it.
             </p>
+
+            {/* Camera Fly-To Station Controls */}
+            <div className="editorial-filter-row">
+              {(
+                [
+                  ['desk', '💻 Kali Desk'],
+                  ['radar', '🖥️ SIEM Radar'],
+                  ['server', '🗄️ Lab Server'],
+                  ['dish', '📡 Recon Dish'],
+                  ['bot', '🤖 R4X Bot'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`editorial-chip hoverable ${cyberFocusKey === key ? 'is-selected' : ''}`}
+                  onClick={() => handleSelectCyberFocus(cyberFocusKey === key ? null : key, label)}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  {label}
+                </button>
+              ))}
+              {cyberFocusKey && (
+                <button
+                  type="button"
+                  className="editorial-chip hoverable"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCyberFocusKey(null);
+                  }}
+                >
+                  <RotateCcw size={11} /> Reset Orbit
+                </button>
+              )}
+            </div>
 
             <div className="editorial-spec-grid">
               <div>
@@ -526,18 +643,18 @@ export function App() {
               <button
                 type="button"
                 className="editorial-btn-ghost hoverable"
-                onClick={() => scrollToChapter('focus')}
+                onClick={() => scrollToChapter('galaxy')}
                 onMouseEnter={() => soundEngine.playHover()}
               >
-                <span>Next: Focus Areas</span>
+                <span>Next: Solar System</span>
                 <ArrowDown size={14} />
               </button>
             </div>
           </motion.div>
         </section>
 
-        {/* CHAPTER 3: SECURITY DOMAINS (Paired with GLSL Morphing Core & Defense Lattice) */}
-        <section id="focus" className="chapter">
+        {/* ACT III: 03 SOLAR SYSTEM & GALAXY (CodeItAlone/3D-portfolio) */}
+        <section id="galaxy" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
             initial={{ opacity: 0, y: 32 }}
@@ -545,11 +662,11 @@ export function App() {
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">03 // TARGET SECURITY DOMAINS</span>
+            <span className="editorial-kicker">03 // SOLAR SYSTEM &amp; SPIRAL GALAXY</span>
             <h2 className="editorial-h2">
-              <FluidKineticText text="Five Disciplines of" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText text="Five Orbiting" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
-                text="Defense"
+                text="Domains"
                 as="span"
                 className="gold-italic"
                 radius={110}
@@ -557,16 +674,23 @@ export function App() {
               />
             </h2>
             <p className="editorial-body">
-              Building well-rounded analytical instincts across detection, packet craft,
-              offensive testing, and application hardening.
+              Each planet in orbit represents a core pillar of my security craft. Select a domain
+              to illuminate its trajectory.
             </p>
 
             <ol className="editorial-hairline-list">
-              {PROFILE.focusAreas.map((area) => (
+              {PROFILE.focusAreas.map((area, idx) => (
                 <li
                   key={area.code}
-                  className="hairline-row hoverable"
-                  onMouseEnter={() => soundEngine.playHover()}
+                  className={`hairline-row hoverable ${focusedDomainIdx === idx ? 'is-focused-domain' : ''}`}
+                  onMouseEnter={() => {
+                    soundEngine.playHover();
+                    setFocusedDomainIdx(idx);
+                  }}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setFocusedDomainIdx(idx);
+                  }}
                 >
                   <span className="row-index">{area.code}</span>
                   <div>
@@ -581,7 +705,7 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 4: SELECTED LABS (Paired with Floating Monolith Vault & Fiber Arcs) */}
+        {/* ACT IV: 04 GLSL PARTICLE SPHERE & 3D FLOATING PROJECT CARDS */}
         <section id="labs" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
@@ -590,11 +714,11 @@ export function App() {
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">04 // APPLIED LABS &amp; CASE STUDIES</span>
+            <span className="editorial-kicker">04 // GLSL PARTICLE SPHERE · CASE STUDIES</span>
             <h2 className="editorial-h2">
-              <FluidKineticText text="Hands-On" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText text="Interactive" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
-                text="Practice"
+                text="Security Labs"
                 as="span"
                 className="gold-italic"
                 radius={110}
@@ -603,28 +727,22 @@ export function App() {
             </h2>
 
             <div className="editorial-filter-row">
-              {[
-                'All',
-                'SOC / Blue Team',
-                'Network & DFIR',
-                'AppSec / Offensive',
-                'System Hardening',
-              ].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`editorial-chip hoverable ${
-                    selectedCategory === cat ? 'is-selected' : ''
-                  }`}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setSelectedCategory(cat);
-                  }}
-                  onMouseEnter={() => soundEngine.playHover()}
-                >
-                  {cat}
-                </button>
-              ))}
+              {['All', 'SOC / Blue Team', 'Network & DFIR', 'AppSec / Offensive', 'System Hardening'].map(
+                (cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`editorial-chip hoverable ${selectedCategory === cat ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSelectedCategory(cat);
+                    }}
+                    onMouseEnter={() => soundEngine.playHover()}
+                  >
+                    {cat}
+                  </button>
+                )
+              )}
             </div>
 
             <div className="editorial-labs-list">
@@ -652,8 +770,8 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 5: SECURITY ARSENAL (Paired with Fresnel Torus-Knot Matrix) */}
-        <section id="arsenal" className="chapter">
+        {/* ACT V: 05 BRUNO SIMON DRIVABLE 3D WORLD (POLY PIZZA CAR + ARSENAL + CORE DUMP) */}
+        <section id="drive" className="chapter">
           <motion.div
             className="chapter-panel glass-card"
             initial={{ opacity: 0, y: 32 }}
@@ -661,50 +779,158 @@ export function App() {
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">05 // SECURITY ARSENAL</span>
+            <span className="editorial-kicker">05 // BRUNO SIMON CYBER ARENA · WASD TO DRIVE</span>
             <h2 className="editorial-h2">
-              <FluidKineticText text="Tooling &" as="span" radius={110} strength={0.95} />{' '}
+              <FluidKineticText text="Drive the" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
-                text="Languages"
+                text="Arsenal Arena"
                 as="span"
                 className="gold-italic"
                 radius={110}
                 strength={0.95}
               />
             </h2>
-            <p className="editorial-body arsenal-hover-caption">
-              {hoveredTool
-                ? `${hoveredTool.name} — ${hoveredTool.role}`
-                : 'Hover any tool to inspect how it fits into my triage, recon, or forensics workflow.'}
+            <p className="editorial-body">
+              Use <strong>W / A / S / D</strong>, the drive pad below, or click any beacon to
+              autopilot the 3D car into a zone and unlock its tools &amp; playbooks.
             </p>
 
-            <div className="editorial-arsenal-grid">
-              {SKILL_GROUPS.map((group) => (
-                <div key={group.category} className="arsenal-group-block">
-                  <span className="micro-label">{group.category}</span>
-                  <div className="arsenal-tags-wrap">
-                    {group.items.map((item) => (
-                      <button
-                        key={item.name}
-                        type="button"
-                        className="tool-pill hoverable"
-                        onMouseEnter={() => {
-                          soundEngine.playHover();
-                          setHoveredTool(item);
-                        }}
-                        onMouseLeave={() => setHoveredTool(null)}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setHoveredTool(item);
-                        }}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
+            {/* Drive Controls + Autopilot Zone Selector */}
+            <div className="drive-hud-row">
+              <div className="drive-dpad" role="group" aria-label="3D Car Drive Controls">
+                <button
+                  type="button"
+                  className="dpad-btn dpad-up hoverable"
+                  onPointerDown={() => {
+                    setAutopilotTarget(null);
+                    driveControlsRef.current.up = true;
+                  }}
+                  onPointerUp={() => (driveControlsRef.current.up = false)}
+                  onPointerLeave={() => (driveControlsRef.current.up = false)}
+                  aria-label="Drive Forward"
+                >
+                  <ChevronUp size={15} />
+                </button>
+                <div className="dpad-mid">
+                  <button
+                    type="button"
+                    className="dpad-btn hoverable"
+                    onPointerDown={() => {
+                      setAutopilotTarget(null);
+                      driveControlsRef.current.left = true;
+                    }}
+                    onPointerUp={() => (driveControlsRef.current.left = false)}
+                    onPointerLeave={() => (driveControlsRef.current.left = false)}
+                    aria-label="Steer Left"
+                  >
+                    <ChevronLeft size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="dpad-btn hoverable"
+                    onPointerDown={() => {
+                      setAutopilotTarget(null);
+                      driveControlsRef.current.down = true;
+                    }}
+                    onPointerUp={() => (driveControlsRef.current.down = false)}
+                    onPointerLeave={() => (driveControlsRef.current.down = false)}
+                    aria-label="Reverse"
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="dpad-btn hoverable"
+                    onPointerDown={() => {
+                      setAutopilotTarget(null);
+                      driveControlsRef.current.right = true;
+                    }}
+                    onPointerUp={() => (driveControlsRef.current.right = false)}
+                    onPointerLeave={() => (driveControlsRef.current.right = false)}
+                    aria-label="Steer Right"
+                  >
+                    <ChevronRight size={15} />
+                  </button>
                 </div>
-              ))}
+              </div>
+
+              <div className="drive-zone-pills">
+                {DRIVE_ZONES.map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className={`editorial-chip hoverable ${activeDriveZone === z.id ? 'is-selected' : ''}`}
+                    onClick={() => driveToZone(z.id)}
+                  >
+                    <Navigation size={11} /> {z.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`editorial-chip hoverable ${arrowsDriveEnabled ? 'is-selected' : ''}`}
+                  onClick={() => setArrowsDriveEnabled((v) => !v)}
+                >
+                  {arrowsDriveEnabled ? 'Arrows: Driving' : 'Enable Arrow Keys'}
+                </button>
+              </div>
             </div>
+
+            {/* Active Zone Output (Arsenal Group OR Core Dump Playbooks) */}
+            {activeSkillGroup ? (
+              <div className="drive-zone-card">
+                <span className="micro-label">{activeSkillGroup.category}</span>
+                <p className="editorial-body arsenal-hover-caption">
+                  {hoveredTool
+                    ? `${hoveredTool.name} — ${hoveredTool.role}`
+                    : activeSkillGroup.subtitle}
+                </p>
+                <div className="arsenal-tags-wrap">
+                  {activeSkillGroup.items.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      className="tool-pill hoverable"
+                      onMouseEnter={() => {
+                        soundEngine.playHover();
+                        setHoveredTool(item);
+                      }}
+                      onMouseLeave={() => setHoveredTool(null)}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setHoveredTool(item);
+                      }}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="drive-zone-card">
+                <span className="micro-label">CORE DUMP // FIELD NOTES</span>
+                <div className="editorial-labs-list">
+                  {CORE_DUMP_ENTRIES.map((entry) => (
+                    <article
+                      key={entry.id}
+                      className="editorial-lab-row hoverable"
+                      onMouseEnter={() => soundEngine.playHover()}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setActiveDump(entry);
+                      }}
+                    >
+                      <div className="lab-row-head">
+                        <span className="micro-label">{entry.code}</span>
+                        <span className="micro-label">{entry.readTime}</span>
+                      </div>
+                      <h3>
+                        <FluidKineticText text={entry.title} as="span" radius={95} strength={0.75} />
+                      </h3>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="arsenal-spline-bar">
               <button
@@ -723,53 +949,7 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* CHAPTER 6: CORE DUMP (Paired with Holographic Memory Slices + Laser Scan) */}
-        <section id="coredump" className="chapter">
-          <motion.div
-            className="chapter-panel glass-card"
-            initial={{ opacity: 0, y: 32 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
-            transition={{ duration: 0.78, ease: GRAND_EASE }}
-          >
-            <span className="editorial-kicker">06 // CORE DUMP · FIELD NOTES</span>
-            <h2 className="editorial-h2">
-              <FluidKineticText text="Playbooks &" as="span" radius={110} strength={0.95} />{' '}
-              <FluidKineticText
-                text="Observations"
-                as="span"
-                className="gold-italic"
-                radius={110}
-                strength={0.95}
-              />
-            </h2>
-
-            <div className="editorial-labs-list">
-              {CORE_DUMP_ENTRIES.map((entry) => (
-                <article
-                  key={entry.id}
-                  className="editorial-lab-row hoverable"
-                  onMouseEnter={() => soundEngine.playHover()}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setActiveDump(entry);
-                  }}
-                >
-                  <div className="lab-row-head">
-                    <span className="micro-label">{entry.code}</span>
-                    <span className="micro-label">{entry.readTime}</span>
-                  </div>
-                  <h3>
-                    <FluidKineticText text={entry.title} as="span" radius={95} strength={0.75} />
-                  </h3>
-                  <p>{entry.excerpt}</p>
-                </article>
-              ))}
-            </div>
-          </motion.div>
-        </section>
-
-        {/* CHAPTER 7: CONTACT & EDITORIAL CLOSING */}
+        {/* ACT VI: 06 CONTACT & PARTICLE WAVE OBSERVATORY + ANIMATED ROBOT MASCOT */}
         <section id="contact" className="chapter chapter-contact">
           <motion.div
             className="chapter-panel glass-card"
@@ -778,7 +958,7 @@ export function App() {
             viewport={{ once: true, amount: 'some' }}
             transition={{ duration: 0.78, ease: GRAND_EASE }}
           >
-            <span className="editorial-kicker">07 // ESTABLISH CONTACT</span>
+            <span className="editorial-kicker">06 // PARTICLE MATRIX &amp; ROBOT SENTINEL</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Available for" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -794,8 +974,8 @@ export function App() {
               <strong>
                 {PROFILE.location.neighborhood}, {PROFILE.location.city}
               </strong>{' '}
-              ({PROFILE.location.tzLabel}). Always open to SOC Analyst, Blue Team,
-              Network Security, and AppSec conversations.
+              ({PROFILE.location.tzLabel}). Click the animated 3D Robot Mascot on the particle
+              grid to switch its animation states, or reach out directly below.
             </p>
 
             <div className="hero-actions-row">
@@ -979,13 +1159,10 @@ export function App() {
               >
                 <X size={18} />
               </button>
-              <span className="editorial-kicker">
-                SPLINE INTERACTIVE SANDBOX · CC BY 4.0
-              </span>
+              <span className="editorial-kicker">SPLINE INTERACTIVE SANDBOX · CC BY 4.0</span>
               <h3 className="modal-serif-title">Distorting Typography — Glass Refraction</h3>
               <p className="modal-summary">
-                Move your cursor across the glass spheres to inspect real-time refraction.
-                Scene by{' '}
+                Move your cursor across the glass spheres to inspect real-time refraction. Scene by{' '}
                 <a
                   href="https://community.spline.design/file/9f5b8706-bf32-440d-b35e-e6b7db9090e0"
                   target="_blank"

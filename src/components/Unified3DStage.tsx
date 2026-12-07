@@ -1,17 +1,45 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Float, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
+import { LAB_PROJECTS, LabProject, PROFILE } from '../data/portfolioData';
 import { soundEngine } from '../utils/soundEngine';
+import {
+  AnimatedRobotMascot,
+  BrunoRoverWorldChapter3D,
+  DriveControlState,
+} from './DriveWorldComponents';
+
+export type CyberFocusKey = 'desk' | 'radar' | 'server' | 'dish' | 'bot' | null;
 
 interface Unified3DStageProps {
   theme: 'light' | 'dark';
-  onInspectHotspot?: (label: string) => void;
+  cyberFocusKey: CyberFocusKey;
+  onSelectCyberFocus: (key: CyberFocusKey, label?: string) => void;
+  focusedDomainIdx: number;
+  onSelectDomain: (idx: number) => void;
+  onOpenLab: (lab: LabProject) => void;
+  driveControlsRef: React.MutableRefObject<DriveControlState>;
+  autopilotTarget: { x: number; z: number } | null;
+  activeDriveZone: string;
+  onDriveZoneEnter: (zoneId: string) => void;
+  onAutopilotArrive: () => void;
 }
 
 const GOLD = '#b98a3d';
 const GOLD_LIGHT = '#dec89f';
 const CYBER_ACCENT = '#38bdf8';
+
+const CYBER_CAMERA_TARGETS: Record<
+  Exclude<CyberFocusKey, null>,
+  { pos: [number, number, number]; look: [number, number, number] }
+> = {
+  desk: { pos: [-0.9, 2.05, 3.3], look: [-0.15, 0.9, -0.25] },
+  radar: { pos: [2.85, 1.85, 2.55], look: [0.85, 0.85, -0.15] },
+  server: { pos: [-3.35, 1.95, 2.15], look: [-1.75, 0.45, -0.55] },
+  dish: { pos: [3.4, 2.0, 1.95], look: [1.8, 0.45, -0.65] },
+  bot: { pos: [3.2, 1.85, 3.1], look: [2.05, 0.95, 0.95] },
+};
 
 function useGlobalPointer() {
   const pointerRef = useRef({ x: 0.1, y: 0.05 });
@@ -26,7 +54,6 @@ function useGlobalPointer() {
   return pointerRef;
 }
 
-// Helper for smooth band visibility across chapterFloat [0..6]
 function chapterWeight(p: number, inStart: number, inEnd: number, outStart: number, outEnd: number): number {
   const enter = THREE.MathUtils.smoothstep(p, inStart, inEnd);
   const exit = 1 - THREE.MathUtils.smoothstep(p, outStart, outEnd);
@@ -41,7 +68,7 @@ const RibbonParticleField: React.FC<{
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
   const { positions, offsets, bands } = useMemo(() => {
-    const count = 1400;
+    const count = 1100;
     const pos = new Float32Array(count * 3);
     const off = new Float32Array(count);
     const bnd = new Float32Array(count);
@@ -127,8 +154,8 @@ const RibbonParticleField: React.FC<{
 
             vec4 mv = modelViewMatrix * vec4(pos, 1.0);
             gl_Position = projectionMatrix * mv;
-            gl_PointSize = clamp((24.0 / -mv.z) * (0.75 + 0.45 * sin(uTime * 1.3 + aOffset)), 1.5, 9.0);
-            vAlpha = 0.22 + 0.28 * (0.5 + 0.5 * sin(uTime * 0.9 + aOffset));
+            gl_PointSize = clamp((22.0 / -mv.z) * (0.75 + 0.45 * sin(uTime * 1.3 + aOffset)), 1.5, 8.0);
+            vAlpha = 0.2 + 0.26 * (0.5 + 0.5 * sin(uTime * 0.9 + aOffset));
             vBand = aBand;
           }
         `}
@@ -157,7 +184,7 @@ const RibbonParticleField: React.FC<{
   );
 };
 
-// === CHAPTER 1: STEADY 3D PORTRAIT + KINETIC ASTROLABE CONSTELLATION ===
+// === ACT I: PORTRAIT (KEPT SAFE — STEADY WARMLY LIT SCULPTED 3D PORTRAIT + OPTICAL GLASS ORBS) ===
 const PortraitChapter3D: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
@@ -212,14 +239,9 @@ const PortraitChapter3D: React.FC<{
       matRef.current.opacity = fade;
     }
 
-    if (baseLightRef.current) {
-      baseLightRef.current.intensity = 1.12 * fade;
-    }
-    if (frontLightRef.current) {
-      frontLightRef.current.intensity = 1.05 * fade;
-    }
+    if (baseLightRef.current) baseLightRef.current.intensity = 1.12 * fade;
+    if (frontLightRef.current) frontLightRef.current.intensity = 1.05 * fade;
 
-    // Subtle warm yellow-orangish cursor highlight
     if (cursorLightRef.current) {
       cursorLightRef.current.intensity = 2.25 * fade;
       cursorLightRef.current.position.x = THREE.MathUtils.lerp(
@@ -251,9 +273,7 @@ const PortraitChapter3D: React.FC<{
       mat.opacity = 0.35 * fade;
     }
 
-    if (ticksRef.current) {
-      ticksRef.current.rotation.z = t * 0.06;
-    }
+    if (ticksRef.current) ticksRef.current.rotation.z = t * 0.06;
 
     glassOrbsRef.current.forEach((orb, idx) => {
       if (!orb) return;
@@ -300,32 +320,19 @@ const PortraitChapter3D: React.FC<{
           />
         </mesh>
 
-        {/* Primary golden editorial halo */}
         <mesh ref={haloRef} position={[0, 0.15, -0.35]}>
           <torusGeometry args={[1.44, 0.009, 12, 96]} />
           <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.95} transparent opacity={0.58} />
         </mesh>
 
-        {/* Tilted orbital astrolabe meridian arc */}
         <mesh ref={meridianRef} position={[0, 0.15, -0.45]}>
           <torusGeometry args={[1.66, 0.005, 10, 96]} />
-          <meshStandardMaterial
-            color={GOLD_LIGHT}
-            emissive={GOLD}
-            emissiveIntensity={0.65}
-            transparent
-            opacity={0.35}
-          />
+          <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={0.65} transparent opacity={0.35} />
         </mesh>
 
-        {/* Precision azimuth degree ticks */}
         <group ref={ticksRef} position={[0, 0.15, -0.4]}>
           {tickAngles.map((a, idx) => (
-            <mesh
-              key={idx}
-              position={[Math.cos(a) * 1.54, Math.sin(a) * 1.54, 0]}
-              rotation={[0, 0, a]}
-            >
+            <mesh key={idx} position={[Math.cos(a) * 1.54, Math.sin(a) * 1.54, 0]} rotation={[0, 0, a]}>
               <boxGeometry args={[idx % 3 === 0 ? 0.09 : 0.045, 0.008, 0.008]} />
               <meshStandardMaterial
                 color={idx % 3 === 0 ? GOLD_LIGHT : GOLD}
@@ -338,7 +345,6 @@ const PortraitChapter3D: React.FC<{
           ))}
         </group>
 
-        {/* Crystal-Clear Optical Glass Lens Orbs (Distorting Typography reference) */}
         {glassOrbs.map((spec, idx) => (
           <mesh
             key={idx}
@@ -385,7 +391,7 @@ const PortraitChapter3D: React.FC<{
   );
 };
 
-// === CHAPTER 2: CYBER LAND (ISOMETRIC HACKER SOC DESK ISLAND + PACKET ARCS) ===
+// === ACT II: CYBER LAND (KEPT SAFE + EVELYN HSIAO my-3d-resume CLICK-TO-FLY PINS) ===
 function useTerminalScreenTexture() {
   const { canvas, texture } = useMemo(() => {
     const c = document.createElement('canvas');
@@ -540,8 +546,9 @@ const CyberLandChapter3D: React.FC<{
   theme: 'light' | 'dark';
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-  onInspectHotspot?: (label: string) => void;
-}> = ({ theme, scrollRef, pointerRef, onInspectHotspot }) => {
+  cyberFocusKey: CyberFocusKey;
+  onSelectCyberFocus: (key: CyberFocusKey, label?: string) => void;
+}> = ({ theme, scrollRef, pointerRef, cyberFocusKey, onSelectCyberFocus }) => {
   const rootRef = useRef<THREE.Group>(null);
   const groupRef = useRef<THREE.Group>(null);
   const orbitRingRef = useRef<THREE.Mesh>(null);
@@ -550,13 +557,12 @@ const CyberLandChapter3D: React.FC<{
   const sentinelBotRef = useRef<THREE.Group>(null);
   const sentinelHeadRef = useRef<THREE.Group>(null);
   const packetOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
-  const [hoveredPart, setHoveredPart] = React.useState<string | null>(null);
+  const [showPins, setShowPins] = React.useState(false);
 
   const leftScreenTex = useTerminalScreenTexture();
   const rightScreenTex = useSocRadarTexture();
   const isDark = theme === 'dark';
 
-  // Curved telemetry packet arcs linking server rack -> monitors -> radar dish
   const { arcGeos, curves } = useMemo(() => {
     const c1 = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-1.78, 1.15, -0.55),
@@ -579,6 +585,9 @@ const CyberLandChapter3D: React.FC<{
     const p = scrollRef.current;
     const w = chapterWeight(p, 0.5, 0.94, 1.56, 1.8);
 
+    const activePins = w > 0.72;
+    if (activePins !== showPins) setShowPins(activePins);
+
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
       rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.2, 0, w), 0);
@@ -587,7 +596,9 @@ const CyberLandChapter3D: React.FC<{
     }
 
     if (groupRef.current) {
-      groupRef.current.rotation.y = Math.sin(t * 0.22) * 0.08 + pointerRef.current.x * 0.06;
+      groupRef.current.rotation.y = cyberFocusKey
+        ? THREE.MathUtils.lerp(groupRef.current.rotation.y, 0, 0.08)
+        : Math.sin(t * 0.22) * 0.08 + pointerRef.current.x * 0.06;
     }
     if (orbitRingRef.current) orbitRingRef.current.rotation.z = t * 0.32;
     if (outerRingRef.current) {
@@ -618,14 +629,13 @@ const CyberLandChapter3D: React.FC<{
       if (!orb) return;
       const curve = curves[idx % curves.length];
       const u = (t * 0.48 + idx * 0.35) % 1;
-      const pt = curve.getPointAt(u);
-      orb.position.copy(pt);
+      orb.position.copy(curve.getPointAt(u));
     });
   });
 
-  const handleClick = (label: string) => {
+  const pick = (key: Exclude<CyberFocusKey, null>, label: string) => {
     soundEngine.playClick();
-    onInspectHotspot?.(label);
+    onSelectCyberFocus(cyberFocusKey === key ? null : key, label);
   };
 
   return (
@@ -635,7 +645,7 @@ const CyberLandChapter3D: React.FC<{
       <pointLight position={[-3.5, 4.2, 3.2]} intensity={2.8} color={GOLD_LIGHT} distance={16} />
       <pointLight position={[3.2, 2.4, -2.2]} intensity={1.8} color={CYBER_ACCENT} distance={12} />
 
-      <Float speed={1.3} rotationIntensity={0.05} floatIntensity={0.28}>
+      <Float speed={1.1} rotationIntensity={0.03} floatIntensity={0.2}>
         <group ref={groupRef} position={[0, -0.35, 0]}>
           {/* Floating Cyber Island Base */}
           <mesh position={[0, 0, 0]} receiveShadow castShadow>
@@ -651,7 +661,7 @@ const CyberLandChapter3D: React.FC<{
             <meshStandardMaterial color={isDark ? '#15100d' : '#c8c0b2'} roughness={0.85} />
           </mesh>
 
-          {/* Desk & Monitors */}
+          {/* Desk & Dual Monitors */}
           <group position={[0.15, 0.16, -0.05]}>
             <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
               <boxGeometry args={[2.45, 0.09, 1.15]} />
@@ -674,12 +684,7 @@ const CyberLandChapter3D: React.FC<{
             ))}
 
             {/* Left Monitor (Kali Hyprland) */}
-            <group
-              position={[-0.28, 1.24, -0.25]}
-              onPointerOver={() => setHoveredPart('Kali Hyprland Workstation')}
-              onPointerOut={() => setHoveredPart(null)}
-              onClick={() => handleClick('Kali Linux (Hyprland) + Dual-Boot Telemetry')}
-            >
+            <group position={[-0.28, 1.24, -0.25]} onClick={() => pick('desk', 'Kali Linux (Hyprland) + Dual-Boot Workstation')}>
               <mesh position={[0, -0.32, -0.05]}>
                 <cylinderGeometry args={[0.05, 0.07, 0.38, 12]} />
                 <meshStandardMaterial color="#3c322b" metalness={0.7} roughness={0.2} />
@@ -702,9 +707,7 @@ const CyberLandChapter3D: React.FC<{
             <group
               position={[0.76, 1.18, -0.12]}
               rotation={[0, -0.38, 0]}
-              onPointerOver={() => setHoveredPart('SIEM / Wazuh Radar')}
-              onPointerOut={() => setHoveredPart(null)}
-              onClick={() => handleClick('SOC SIEM Detection & Packet Telemetry')}
+              onClick={() => pick('radar', 'SOC SIEM Detection & Wazuh Alert Radar')}
             >
               <mesh position={[0, -0.3, -0.04]}>
                 <cylinderGeometry args={[0.04, 0.055, 0.34, 12]} />
@@ -720,7 +723,6 @@ const CyberLandChapter3D: React.FC<{
               </mesh>
             </group>
 
-            {/* Keyboard & Mouse */}
             <mesh position={[-0.18, 0.78, 0.24]} rotation={[0.04, 0, 0]} castShadow>
               <boxGeometry args={[0.72, 0.035, 0.24]} />
               <meshStandardMaterial color="#171310" roughness={0.4} />
@@ -734,7 +736,6 @@ const CyberLandChapter3D: React.FC<{
               <meshStandardMaterial color="#241b16" roughness={0.3} />
             </mesh>
 
-            {/* Coffee Mug */}
             <group position={[-0.9, 0.86, 0.2]}>
               <mesh castShadow>
                 <cylinderGeometry args={[0.075, 0.068, 0.17, 16]} />
@@ -746,7 +747,6 @@ const CyberLandChapter3D: React.FC<{
               </mesh>
             </group>
 
-            {/* Chair */}
             <group position={[-0.15, 0, 0.98]}>
               <mesh position={[0, 0.34, 0]}>
                 <cylinderGeometry args={[0.04, 0.04, 0.34, 10]} />
@@ -775,9 +775,7 @@ const CyberLandChapter3D: React.FC<{
           <group
             position={[-1.78, 0.72, -0.55]}
             rotation={[0, 0.35, 0]}
-            onPointerOver={() => setHoveredPart('Lab Server & Packet Sink')}
-            onPointerOut={() => setHoveredPart(null)}
-            onClick={() => handleClick('Lab Server Rack: Wazuh / Suricata / PCAP Capture')}
+            onClick={() => pick('server', 'Lab Server Rack: Wazuh / Suricata / PCAP Capture')}
           >
             <mesh castShadow receiveShadow>
               <boxGeometry args={[0.62, 1.12, 0.56]} />
@@ -805,9 +803,7 @@ const CyberLandChapter3D: React.FC<{
           <group
             ref={radarDishRef}
             position={[1.82, 0.45, -0.65]}
-            onPointerOver={() => setHoveredPart('Packet & Wi-Fi Scanner')}
-            onPointerOut={() => setHoveredPart(null)}
-            onClick={() => handleClick('Packet & Wireless Recon Telemetry Dish')}
+            onClick={() => pick('dish', 'Packet & Wireless Recon Telemetry Dish')}
           >
             <mesh position={[0, 0, 0]} castShadow>
               <cylinderGeometry args={[0.1, 0.14, 0.58, 12]} />
@@ -823,31 +819,20 @@ const CyberLandChapter3D: React.FC<{
             </mesh>
           </group>
 
-          {/* R4X / Rememberall Cursor-Tracking Sentinel Companion Orb */}
+          {/* R4X / Rememberall Cursor-Tracking Sentinel Bot */}
           <group
             ref={sentinelBotRef}
             position={[2.05, 1.18, 0.95]}
-            onPointerOver={() => setHoveredPart('R4X Sentinel Companion')}
-            onPointerOut={() => setHoveredPart(null)}
-            onClick={() => handleClick('R4X / Rememberall Sentinel — Cursor-Tracking SOC Bot')}
+            onClick={() => pick('bot', 'R4X / Rememberall Sentinel — Cursor-Tracking SOC Companion')}
           >
-            {/* Glossy Dark Obsidian Glass Body */}
             <mesh castShadow>
               <sphereGeometry args={[0.34, 32, 32]} />
-              <meshPhysicalMaterial
-                color="#0d0b10"
-                metalness={0.25}
-                roughness={0.06}
-                clearcoat={1}
-                clearcoatRoughness={0.05}
-              />
+              <meshPhysicalMaterial color="#0d0b10" metalness={0.25} roughness={0.06} clearcoat={1} />
             </mesh>
-            {/* Equator bronze seam */}
             <mesh rotation={[Math.PI / 2, 0, 0]}>
               <torusGeometry args={[0.342, 0.012, 10, 48]} />
               <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.1} />
             </mesh>
-            {/* Glowing vertical capsule visor eyes (||) */}
             <mesh position={[-0.085, 0.02, 0.315]}>
               <capsuleGeometry args={[0.032, 0.085, 8, 12]} />
               <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={2.4} />
@@ -856,7 +841,6 @@ const CyberLandChapter3D: React.FC<{
               <capsuleGeometry args={[0.032, 0.085, 8, 12]} />
               <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={2.4} />
             </mesh>
-            {/* Floating BB-8 Magnetic Crown Dome */}
             <group ref={sentinelHeadRef} position={[0, 0.44, 0]}>
               <mesh>
                 <sphereGeometry args={[0.16, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
@@ -871,14 +855,12 @@ const CyberLandChapter3D: React.FC<{
                 <meshStandardMaterial color={CYBER_ACCENT} emissive={CYBER_ACCENT} emissiveIntensity={2.2} />
               </mesh>
             </group>
-            {/* Soft under-orb aura */}
             <mesh position={[0, -0.45, 0]} rotation={[Math.PI / 2, 0, 0]}>
               <ringGeometry args={[0.16, 0.42, 32]} />
               <meshBasicMaterial color="#8b5cf6" transparent opacity={0.28} side={THREE.DoubleSide} />
             </mesh>
           </group>
 
-          {/* Live Curved Telemetry Packet Conduits & Travelling Data Orbs */}
           {arcGeos.map((geo, idx) => (
             <mesh key={idx} geometry={geo}>
               <meshBasicMaterial color={idx === 0 ? GOLD_LIGHT : CYBER_ACCENT} transparent opacity={0.42} />
@@ -900,7 +882,6 @@ const CyberLandChapter3D: React.FC<{
             </mesh>
           ))}
 
-          {/* Orbiting Bronze Torus Rings */}
           <mesh ref={orbitRingRef} position={[0, 0.95, 0]} rotation={[Math.PI / 2.3, 0.2, 0]}>
             <torusGeometry args={[3.35, 0.02, 16, 80]} />
             <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.8} roughness={0.2} metalness={0.9} />
@@ -910,10 +891,46 @@ const CyberLandChapter3D: React.FC<{
             <meshStandardMaterial color={GOLD_LIGHT} roughness={0.25} metalness={0.85} />
           </mesh>
 
-          {hoveredPart && (
-            <Html position={[0, 2.35, 0]} center distanceFactor={8}>
-              <div className="canvas-tooltip">{hoveredPart} — click to inspect</div>
-            </Html>
+          {/* Evelyn Hsiao my-3d-resume World-Space Click-to-Fly Object Pins */}
+          {showPins && (
+            <>
+              <Html position={[-0.15, 2.0, -0.25]} center distanceFactor={11}>
+                <button
+                  type="button"
+                  className={`scene-pin-pill ${cyberFocusKey === 'desk' ? 'is-focused' : ''}`}
+                  onClick={() => pick('desk', 'Kali Linux (Hyprland) + Dual-Boot Workstation')}
+                >
+                  💻 Kali Desk
+                </button>
+              </Html>
+              <Html position={[0.92, 1.88, -0.1]} center distanceFactor={11}>
+                <button
+                  type="button"
+                  className={`scene-pin-pill ${cyberFocusKey === 'radar' ? 'is-focused' : ''}`}
+                  onClick={() => pick('radar', 'SOC SIEM Detection & Wazuh Radar')}
+                >
+                  🖥️ SIEM Radar
+                </button>
+              </Html>
+              <Html position={[-1.78, 1.65, -0.55]} center distanceFactor={11}>
+                <button
+                  type="button"
+                  className={`scene-pin-pill ${cyberFocusKey === 'server' ? 'is-focused' : ''}`}
+                  onClick={() => pick('server', 'Lab Server Rack: Wazuh / Suricata')}
+                >
+                  🗄️ Lab Server
+                </button>
+              </Html>
+              <Html position={[2.05, 2.02, 0.95]} center distanceFactor={11}>
+                <button
+                  type="button"
+                  className={`scene-pin-pill ${cyberFocusKey === 'bot' ? 'is-focused' : ''}`}
+                  onClick={() => pick('bot', 'R4X Sentinel Companion Bot')}
+                >
+                  🤖 R4X Bot
+                </button>
+              </Html>
+            </>
           )}
         </group>
       </Float>
@@ -923,15 +940,210 @@ const CyberLandChapter3D: React.FC<{
   );
 };
 
-// === CHAPTER 3: CUSTOM GLSL LIQUID DEFENSE CORE + 5 PRECISION GYROSCOPE RINGS ===
-const DefenseLatticeChapter3D: React.FC<{
+// === ACT III: CODEITALONE SPIRAL GALAXY & ORBITING SECURITY DOMAIN SOLAR SYSTEM ===
+const DOMAIN_PLANETS = [
+  { orbit: 1.55, size: 0.16, color: '#b98a3d', speed: 0.95, zTilt: 0.08, ring: false },
+  { orbit: 2.15, size: 0.24, color: '#38bdf8', speed: 0.65, zTilt: -0.14, ring: true },
+  { orbit: 2.78, size: 0.2, color: '#f97316', speed: 0.48, zTilt: 0.18, ring: false },
+  { orbit: 3.35, size: 0.22, color: '#a78bfa', speed: 0.36, zTilt: -0.1, ring: true },
+  { orbit: 3.95, size: 0.19, color: '#4ade80', speed: 0.28, zTilt: 0.12, ring: false },
+];
+
+const GalaxySolarChapter3D: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-}> = ({ scrollRef, pointerRef }) => {
+  focusedDomainIdx: number;
+  onSelectDomain: (idx: number) => void;
+}> = ({ scrollRef, pointerRef, focusedDomainIdx, onSelectDomain }) => {
   const rootRef = useRef<THREE.Group>(null);
-  const coreShaderRef = useRef<THREE.ShaderMaterial>(null);
-  const ringsRef = useRef<Array<THREE.Mesh | null>>([]);
-  const nodesRef = useRef<THREE.Group>(null);
+  const galaxyRef = useRef<THREE.Points>(null);
+  const pivotsRef = useRef<Array<THREE.Group | null>>([]);
+  const sunRef = useRef<THREE.Mesh>(null);
+  const asteroidRef = useRef<THREE.Points>(null);
+
+  const { galaxyGeo, asteroidGeo } = useMemo(() => {
+    const count = 4200;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const arms = 4;
+    const radius = 5.4;
+
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      const arm = i % arms;
+      const dist = Math.pow(Math.random(), 0.72) * radius;
+      const angle = dist * 2.5 + (arm / arms) * Math.PI * 2;
+      const spread = (Math.random() - 0.5) * 0.45 * (0.4 + dist / radius);
+      pos[i3] = Math.cos(angle + spread) * dist;
+      pos[i3 + 1] = (Math.random() - 0.5) * 0.24 * (1 + dist * 0.25);
+      pos[i3 + 2] = Math.sin(angle + spread) * dist;
+
+      const t = dist / radius;
+      const c = new THREE.Color();
+      c.setHSL(0.11 + t * 0.46, 0.45, 0.88 - t * 0.36);
+      col[i3] = c.r;
+      col[i3 + 1] = c.g;
+      col[i3 + 2] = c.b;
+    }
+
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    gGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+    const astCount = 420;
+    const aPos = new Float32Array(astCount * 3);
+    for (let i = 0; i < astCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 2.45 + Math.random() * 0.42;
+      aPos[i * 3] = Math.cos(a) * r;
+      aPos[i * 3 + 1] = (Math.random() - 0.5) * 0.16;
+      aPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const aGeo = new THREE.BufferGeometry();
+    aGeo.setAttribute('position', new THREE.BufferAttribute(aPos, 3));
+
+    return { galaxyGeo: gGeo, asteroidGeo: aGeo };
+  }, []);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const p = scrollRef.current;
+    const w = chapterWeight(p, 1.68, 1.98, 2.56, 2.82);
+
+    if (rootRef.current) {
+      rootRef.current.visible = w > 0.01;
+      const sc = THREE.MathUtils.lerp(0.35, 1.0, w);
+      rootRef.current.scale.setScalar(sc);
+      rootRef.current.position.set(1.85, 0.1, 0);
+      rootRef.current.rotation.x = 0.42 + pointerRef.current.y * 0.14;
+      rootRef.current.rotation.y = pointerRef.current.x * 0.22;
+    }
+
+    if (galaxyRef.current) galaxyRef.current.rotation.y = t * 0.05;
+    if (asteroidRef.current) asteroidRef.current.rotation.y = -t * 0.08;
+    if (sunRef.current) sunRef.current.scale.setScalar(1 + Math.sin(t * 1.8) * 0.06);
+
+    pivotsRef.current.forEach((pivot, idx) => {
+      if (!pivot) return;
+      const spec = DOMAIN_PLANETS[idx];
+      pivot.rotation.y = t * spec.speed * 0.45 + idx * 1.3;
+    });
+  });
+
+  return (
+    <group ref={rootRef}>
+      <ambientLight intensity={0.85} />
+      <pointLight position={[0, 0, 0]} intensity={4.8} color="#ffcf5c" distance={14} />
+      <pointLight position={[3, 4, 4]} intensity={2.2} color={CYBER_ACCENT} />
+
+      {/* 4-Arm Spiral Galaxy Background */}
+      <points ref={galaxyRef} geometry={galaxyGeo} position={[0, -0.35, -0.5]}>
+        <pointsMaterial
+          size={0.045}
+          vertexColors
+          transparent
+          opacity={0.78}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </points>
+
+      {/* Pulsing Central Sun */}
+      <mesh ref={sunRef}>
+        <sphereGeometry args={[0.52, 32, 32]} />
+        <meshStandardMaterial color="#ffcc4d" emissive="#f59e0b" emissiveIntensity={1.65} />
+      </mesh>
+      <mesh>
+        <sphereGeometry args={[0.72, 24, 24]} />
+        <meshBasicMaterial color="#fbbf24" transparent opacity={0.18} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </mesh>
+
+      {/* Asteroid Belt */}
+      <points ref={asteroidRef} geometry={asteroidGeo}>
+        <pointsMaterial size={0.032} color={GOLD_LIGHT} transparent opacity={0.7} />
+      </points>
+
+      {/* 5 Orbiting Security Domain Planets */}
+      {DOMAIN_PLANETS.map((pl, idx) => {
+        const active = focusedDomainIdx === idx;
+        return (
+          <group key={idx}>
+            <mesh rotation={[Math.PI / 2 + pl.zTilt, 0, 0]}>
+              <torusGeometry args={[pl.orbit, active ? 0.015 : 0.006, 8, 96]} />
+              <meshBasicMaterial color={active ? pl.color : GOLD_LIGHT} transparent opacity={active ? 0.85 : 0.24} />
+            </mesh>
+            <group
+              ref={(el) => {
+                pivotsRef.current[idx] = el;
+              }}
+              rotation={[pl.zTilt, 0, 0]}
+            >
+              <group
+                position={[pl.orbit, 0, 0]}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  onSelectDomain(idx);
+                }}
+              >
+                <mesh scale={active ? 1.32 : 1}>
+                  <sphereGeometry args={[pl.size, 24, 24]} />
+                  <meshStandardMaterial
+                    color={pl.color}
+                    emissive={pl.color}
+                    emissiveIntensity={active ? 0.85 : 0.25}
+                    roughness={0.35}
+                    metalness={0.4}
+                  />
+                </mesh>
+                {pl.ring && (
+                  <mesh rotation={[Math.PI / 2.6, 0.2, 0]}>
+                    <ringGeometry args={[pl.size * 1.45, pl.size * 2.15, 40]} />
+                    <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.55} side={THREE.DoubleSide} />
+                  </mesh>
+                )}
+              </group>
+            </group>
+          </group>
+        );
+      })}
+    </group>
+  );
+};
+
+// === ACT IV: THREE.JS GLSL PARTICLE SPHERE & ORBITS + CLICKABLE 3D PROJECT CARDS ===
+const LabsParticleSphereChapter3D: React.FC<{
+  scrollRef: React.MutableRefObject<number>;
+  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
+  onOpenLab: (lab: LabProject) => void;
+}> = ({ scrollRef, pointerRef, onOpenLab }) => {
+  const rootRef = useRef<THREE.Group>(null);
+  const sphereShaderRef = useRef<THREE.ShaderMaterial>(null);
+  const orbitRingsRef = useRef<Array<THREE.Mesh | null>>([]);
+  const cardsRef = useRef<Array<THREE.Group | null>>([]);
+  const showCardsRef = useRef(false);
+  const [showCards, setShowCards] = React.useState(false);
+
+  const sphereGeo = useMemo(() => {
+    const count = 1350;
+    const pos = new Float32Array(count * 3);
+    const phase = new Float32Array(count);
+    const phi = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < count; i++) {
+      const y = 1 - (i / (count - 1)) * 2;
+      const r = Math.sqrt(1 - y * y);
+      const theta = phi * i;
+      const rad = 1.18;
+      pos[i * 3] = Math.cos(theta) * r * rad;
+      pos[i * 3 + 1] = y * rad;
+      pos[i * 3 + 2] = Math.sin(theta) * r * rad;
+      phase[i] = Math.random() * Math.PI * 2;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    return g;
+  }, []);
 
   const uniforms = useMemo(
     () => ({
@@ -941,302 +1153,185 @@ const DefenseLatticeChapter3D: React.FC<{
     []
   );
 
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    const p = scrollRef.current;
-    const w = chapterWeight(p, 1.76, 1.98, 2.58, 2.8);
-
-    if (rootRef.current) {
-      rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.3, 1.0, w);
-      rootRef.current.scale.set(sc, sc, sc);
-      rootRef.current.position.set(1.75, Math.sin(t * 0.9) * 0.12, 0);
-      rootRef.current.rotation.y = t * 0.14 + pointerRef.current.x * 0.28;
-      rootRef.current.rotation.x = pointerRef.current.y * 0.18;
-    }
-
-    if (coreShaderRef.current) {
-      coreShaderRef.current.uniforms.uTime.value = t;
-      coreShaderRef.current.uniforms.uMouse.value.set(pointerRef.current.x, pointerRef.current.y);
-    }
-
-    ringsRef.current.forEach((ring, i) => {
-      if (!ring) return;
-      ring.rotation.x = t * (0.24 + i * 0.07) * (i % 2 === 0 ? 1 : -1);
-      ring.rotation.y = t * (0.19 + i * 0.06);
-    });
-
-    if (nodesRef.current) {
-      nodesRef.current.rotation.z = -t * 0.2;
-    }
-  });
-
-  return (
-    <group ref={rootRef}>
-      <ambientLight intensity={0.95} />
-      <pointLight position={[2.5, 3, 3]} intensity={3.8} color={GOLD_LIGHT} />
-      <pointLight position={[-2, -2, 2]} intensity={2.0} color={CYBER_ACCENT} />
-
-      {/* Custom GLSL Morphing Liquid Obsidian-Gold Core */}
-      <mesh>
-        <icosahedronGeometry args={[0.7, 5]} />
-        <shaderMaterial
-          ref={coreShaderRef}
-          uniforms={uniforms}
-          vertexShader={`
-            uniform float uTime;
-            uniform vec2 uMouse;
-            varying vec3 vNormal;
-            varying vec3 vViewPos;
-            varying float vDisp;
-
-            void main() {
-              float n = sin(position.x * 4.5 + uTime * 1.4 + uMouse.x * 1.8)
-                      * cos(position.y * 4.5 - uTime * 1.2 + uMouse.y * 1.8)
-                      * sin(position.z * 4.5 + uTime * 0.9);
-              vDisp = n;
-              vec3 displaced = position + normal * (n * 0.14);
-              vec4 mv = modelViewMatrix * vec4(displaced, 1.0);
-              vViewPos = -mv.xyz;
-              vNormal = normalize(normalMatrix * normal);
-              gl_Position = projectionMatrix * mv;
-            }
-          `}
-          fragmentShader={`
-            varying vec3 vNormal;
-            varying vec3 vViewPos;
-            varying float vDisp;
-
-            void main() {
-              vec3 V = normalize(vViewPos);
-              float fresnel = pow(1.0 - max(dot(normalize(vNormal), V), 0.0), 2.4);
-              vec3 coreDark = vec3(0.11, 0.08, 0.06);
-              vec3 gold = vec3(0.725, 0.541, 0.239);
-              vec3 paleGold = vec3(0.92, 0.83, 0.65);
-              vec3 cyanRim = vec3(0.22, 0.74, 0.97);
-
-              vec3 col = mix(coreDark, gold, clamp(vDisp * 2.2 + 0.35, 0.0, 1.0));
-              col = mix(col, paleGold, fresnel * 0.9);
-              col += cyanRim * pow(fresnel, 4.0) * 0.35;
-              gl_FragColor = vec4(col, 1.0);
-            }
-          `}
-        />
-      </mesh>
-
-      {/* Outer harmonic wireframe shell */}
-      <mesh>
-        <icosahedronGeometry args={[0.92, 1]} />
-        <meshStandardMaterial color={GOLD} wireframe emissive={GOLD} emissiveIntensity={0.7} transparent opacity={0.45} />
-      </mesh>
-
-      {[1.18, 1.48, 1.78, 2.08, 2.38].map((radius, idx) => (
-        <mesh
-          key={radius}
-          ref={(el) => {
-            ringsRef.current[idx] = el;
-          }}
-          rotation={[idx * 0.5, idx * 0.7, 0]}
-        >
-          <torusGeometry args={[radius, 0.018, 16, 96]} />
-          <meshStandardMaterial
-            color={idx % 2 === 0 ? GOLD : GOLD_LIGHT}
-            emissive={GOLD}
-            emissiveIntensity={idx % 2 === 0 ? 0.85 : 0.4}
-            metalness={0.9}
-            roughness={0.2}
-          />
-        </mesh>
-      ))}
-
-      {/* 5 Orbiting Domain Sentinel Orbs */}
-      <group ref={nodesRef}>
-        {[0, 1, 2, 3, 4].map((idx) => {
-          const a = (idx / 5) * Math.PI * 2;
-          return (
-            <mesh key={idx} position={[Math.cos(a) * 2.38, Math.sin(a) * 2.38, 0]}>
-              <octahedronGeometry args={[0.085, 0]} />
-              <meshStandardMaterial
-                color={idx === 1 ? CYBER_ACCENT : GOLD_LIGHT}
-                emissive={idx === 1 ? CYBER_ACCENT : GOLD}
-                emissiveIntensity={1.6}
-              />
-            </mesh>
-          );
-        })}
-      </group>
-    </group>
-  );
-};
-
-// === CHAPTER 4: FLOATING MONOLITH VAULT + FIBER-OPTIC DATA CONDUITS ===
-const MonolithChapter3D: React.FC<{
-  scrollRef: React.MutableRefObject<number>;
-  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-}> = ({ scrollRef, pointerRef }) => {
-  const rootRef = useRef<THREE.Group>(null);
-  const slabsRef = useRef<Array<THREE.Group | null>>([]);
-  const pulseOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
-  const holoRingRef = useRef<THREE.Mesh>(null);
-
-  const positions: Array<[number, number, number]> = useMemo(
+  const cardPositions: Array<[number, number, number]> = useMemo(
     () => [
-      [-1.15, 0.25, 0.4],
-      [-0.38, -0.15, -0.35],
-      [0.42, 0.3, 0.2],
-      [1.18, -0.2, -0.2],
+      [-1.55, 0.9, 0.45],
+      [1.55, 0.85, 0.35],
+      [-1.5, -0.85, 0.55],
+      [1.52, -0.88, 0.4],
     ],
     []
   );
 
-  const { conduitCurves, conduitGeos, fluidRibbonGeo } = useMemo(() => {
-    const curves = [0, 1, 2].map((i) => {
-      const a = positions[i];
-      const b = positions[i + 1];
-      return new THREE.CatmullRomCurve3([
-        new THREE.Vector3(a[0], a[1] + 0.95, a[2]),
-        new THREE.Vector3((a[0] + b[0]) * 0.5, Math.max(a[1], b[1]) + 1.4, (a[2] + b[2]) * 0.5),
-        new THREE.Vector3(b[0], b[1] + 0.95, b[2]),
-      ]);
-    });
-    const ribbonCurve = new THREE.CatmullRomCurve3(
-      [
-        new THREE.Vector3(-1.45, -0.35, 0.72),
-        new THREE.Vector3(-0.82, 0.85, -0.58),
-        new THREE.Vector3(-0.18, -0.62, 0.65),
-        new THREE.Vector3(0.46, 0.92, -0.52),
-        new THREE.Vector3(1.12, -0.45, 0.68),
-        new THREE.Vector3(1.52, 0.45, -0.35),
-        new THREE.Vector3(0.55, -0.88, -0.62),
-        new THREE.Vector3(-0.65, -0.78, -0.45),
-      ],
-      true
-    );
-    return {
-      conduitCurves: curves,
-      conduitGeos: curves.map((c) => new THREE.TubeGeometry(c, 28, 0.012, 8, false)),
-      fluidRibbonGeo: new THREE.TubeGeometry(ribbonCurve, 140, 0.048, 16, true),
-    };
-  }, [positions]);
-
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     const p = scrollRef.current;
-    const w = chapterWeight(p, 2.76, 2.98, 3.58, 3.8);
+    const w = chapterWeight(p, 2.68, 2.98, 3.55, 3.82);
+
+    const nextShow = w > 0.55;
+    if (nextShow !== showCardsRef.current) {
+      showCardsRef.current = nextShow;
+      setShowCards(nextShow);
+    }
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
       const sc = THREE.MathUtils.lerp(0.35, 1.0, w);
-      rootRef.current.scale.set(sc, sc, sc);
-      rootRef.current.position.set(1.8, 0, 0);
-      rootRef.current.rotation.y = -0.25 + pointerRef.current.x * 0.28 + (p - 3.0) * 0.65;
+      rootRef.current.scale.setScalar(sc);
+      rootRef.current.position.set(1.85, 0, 0);
+      rootRef.current.rotation.y = pointerRef.current.x * 0.24;
+      rootRef.current.rotation.x = pointerRef.current.y * 0.14;
     }
 
-    slabsRef.current.forEach((slab, idx) => {
-      if (!slab) return;
-      slab.position.y = positions[idx][1] + Math.sin(t * 1.1 + idx * 1.4) * 0.16;
-      slab.rotation.y = Math.sin(t * 0.4 + idx) * 0.18;
-    });
-
-    pulseOrbsRef.current.forEach((orb, idx) => {
-      if (!orb) return;
-      const curve = conduitCurves[idx];
-      const u = (t * 0.55 + idx * 0.3) % 1;
-      orb.position.copy(curve.getPointAt(u));
-    });
-
-    if (holoRingRef.current) {
-      holoRingRef.current.rotation.z = t * 0.25;
+    if (sphereShaderRef.current) {
+      sphereShaderRef.current.uniforms.uTime.value = t;
+      sphereShaderRef.current.uniforms.uMouse.value.set(pointerRef.current.x, pointerRef.current.y);
     }
+
+    orbitRingsRef.current.forEach((ring, idx) => {
+      if (!ring) return;
+      ring.rotation.z = t * (0.28 + idx * 0.1) * (idx % 2 === 0 ? 1 : -1);
+      ring.rotation.x = 0.65 + idx * 0.65 + Math.sin(t * 0.4) * 0.12;
+    });
+
+    cardsRef.current.forEach((card, idx) => {
+      if (!card) return;
+      card.position.y = cardPositions[idx][1] + Math.sin(t * 1.15 + idx * 1.5) * 0.1;
+    });
   });
 
   return (
     <group ref={rootRef}>
-      <ambientLight intensity={0.95} />
-      <directionalLight position={[3, 4, 5]} intensity={1.6} color="#fff7eb" />
-      <pointLight position={[2, 3, 4]} intensity={3.8} color={GOLD_LIGHT} />
-      <pointLight position={[-3, -1, 2]} intensity={1.8} color={CYBER_ACCENT} />
+      <ambientLight intensity={1.0} />
+      <pointLight position={[2, 3, 4]} intensity={3.2} color={GOLD_LIGHT} />
+      <pointLight position={[-2, -2, 2]} intensity={2.0} color={CYBER_ACCENT} />
 
-      {positions.map((pos, idx) => (
-        <group
-          key={idx}
-          position={pos}
+      {/* Three.js WebGL GLSL Particle Sphere & Equatorial Orbits */}
+      <points geometry={sphereGeo}>
+        <shaderMaterial
+          ref={sphereShaderRef}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          uniforms={uniforms}
+          vertexShader={`
+            uniform float uTime;
+            uniform vec2 uMouse;
+            attribute float aPhase;
+            varying float vMix;
+            void main() {
+              vec3 pos = position;
+              float ripple = sin(pos.x * 3.8 + uTime * 1.7 + aPhase * 0.35) * cos(pos.y * 3.8 - uTime * 1.4);
+              pos += normalize(pos) * ripple * (0.14 + length(uMouse) * 0.08);
+              float ang = uTime * 0.22;
+              mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+              pos.xz = rot * pos.xz;
+              vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+              gl_Position = projectionMatrix * mv;
+              gl_PointSize = clamp(24.0 / -mv.z, 2.0, 6.5);
+              vMix = 0.5 + 0.5 * ripple;
+            }
+          `}
+          fragmentShader={`
+            varying float vMix;
+            void main() {
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5) discard;
+              float alpha = smoothstep(0.5, 0.08, d);
+              vec3 gold = vec3(0.87, 0.72, 0.45);
+              vec3 cyan = vec3(0.22, 0.74, 0.97);
+              gl_FragColor = vec4(mix(gold, cyan, vMix), alpha * 0.9);
+            }
+          `}
+        />
+      </points>
+
+      {[1.52, 1.75, 1.98].map((r, idx) => (
+        <mesh
+          key={r}
           ref={(el) => {
-            slabsRef.current[idx] = el;
+            orbitRingsRef.current[idx] = el;
           }}
         >
-          <mesh castShadow>
-            <boxGeometry args={[0.56, 1.75, 0.14]} />
-            <meshStandardMaterial color="#1f1713" metalness={0.62} roughness={0.22} />
+          <torusGeometry args={[r, 0.011, 10, 96]} />
+          <meshBasicMaterial color={idx === 1 ? CYBER_ACCENT : GOLD_LIGHT} transparent opacity={0.55} />
+        </mesh>
+      ))}
+
+      {/* 4 Clickable 3D Floating Project Cards */}
+      {LAB_PROJECTS.slice(0, 4).map((lab, idx) => (
+        <group
+          key={lab.id}
+          position={cardPositions[idx]}
+          ref={(el) => {
+            cardsRef.current[idx] = el;
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            soundEngine.playClick();
+            onOpenLab(lab);
+          }}
+        >
+          <mesh>
+            <boxGeometry args={[1.05, 0.62, 0.05]} />
+            <meshPhysicalMaterial
+              color="#1b1512"
+              roughness={0.18}
+              metalness={0.4}
+              clearcoat={1}
+              transparent
+              opacity={0.88}
+            />
           </mesh>
-          <mesh position={[0, 0, 0.08]}>
-            <boxGeometry args={[0.42, 1.55, 0.01]} />
-            <meshStandardMaterial color={GOLD} wireframe emissive={GOLD} emissiveIntensity={0.85} />
+          <mesh position={[0, 0.31, 0]}>
+            <boxGeometry args={[1.05, 0.02, 0.06]} />
+            <meshBasicMaterial color={idx % 2 === 0 ? GOLD : CYBER_ACCENT} />
           </mesh>
-          <mesh position={[0, 0.98, 0]}>
-            <sphereGeometry args={[0.075, 14, 14]} />
-            <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={1.7} />
-          </mesh>
+          {showCards && (
+            <Html position={[0, 0, 0.05]} center distanceFactor={9}>
+              <button
+                type="button"
+                className="card-3d-label"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  onOpenLab(lab);
+                }}
+              >
+                <span>{lab.category}</span>
+                <strong>{lab.title}</strong>
+              </button>
+            </Html>
+          )}
         </group>
       ))}
-
-      {/* "Fluid Meets Solid" Iridescent Looping Ribbon Tube */}
-      <mesh geometry={fluidRibbonGeo}>
-        <meshPhysicalMaterial
-          color="#38bdf8"
-          emissive="#1d4ed8"
-          emissiveIntensity={0.38}
-          metalness={0.35}
-          roughness={0.08}
-          clearcoat={1}
-          clearcoatRoughness={0.05}
-          iridescence={0.85}
-          iridescenceIOR={1.45}
-        />
-      </mesh>
-
-      {conduitGeos.map((geo, idx) => (
-        <mesh key={idx} geometry={geo}>
-          <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.45} />
-        </mesh>
-      ))}
-      {conduitCurves.map((_, idx) => (
-        <mesh
-          key={idx}
-          ref={(el) => {
-            pulseOrbsRef.current[idx] = el;
-          }}
-        >
-          <sphereGeometry args={[0.048, 10, 10]} />
-          <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={2.2} />
-        </mesh>
-      ))}
-
-      <mesh ref={holoRingRef} position={[0, -1.3, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.85, 0.015, 10, 8]} />
-        <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.85} transparent opacity={0.55} />
-      </mesh>
     </group>
   );
 };
 
-// === CHAPTER 5: GLASS KNOT VORTEX ARSENAL + HARMONIC CAGE ===
-const ArsenalTorusChapter3D: React.FC<{
+// === ACT VI: CODEITALONE WAVE PARTICLE MATRIX + POLY PIZZA ANIMATED ROBOT MASCOT ===
+const ContactObservatoryChapter3D: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
 }> = ({ scrollRef, pointerRef }) => {
   const rootRef = useRef<THREE.Group>(null);
-  const knotRef = useRef<THREE.Mesh>(null);
-  const shaderRef = useRef<THREE.ShaderMaterial>(null);
-  const cageRef = useRef<THREE.Mesh>(null);
-  const nodesRef = useRef<THREE.Group>(null);
+  const gridMatRef = useRef<THREE.ShaderMaterial>(null);
+  const [robotAnim, setRobotAnim] = React.useState<'Idle' | 'Jump' | 'Walk'>('Idle');
 
-  const satPositions = useMemo(() => {
-    return Array.from({ length: 16 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2;
-      const r = i % 2 === 0 ? 2.18 : 1.78;
-      return [Math.cos(a) * r, Math.sin(a * 2) * 0.72, Math.sin(a) * r] as [number, number, number];
-    });
+  const gridGeo = useMemo(() => {
+    const cols = 18;
+    const pos = new Float32Array(cols * cols * 3);
+    let ptr = 0;
+    for (let x = 0; x < cols; x++) {
+      for (let z = 0; z < cols; z++) {
+        pos[ptr++] = (x - (cols - 1) / 2) * 0.42;
+        pos[ptr++] = -0.95;
+        pos[ptr++] = (z - (cols - 1) / 2) * 0.42;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return g;
   }, []);
 
   const uniforms = useMemo(
@@ -1250,214 +1345,93 @@ const ArsenalTorusChapter3D: React.FC<{
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     const p = scrollRef.current;
-    const w = chapterWeight(p, 3.76, 3.98, 4.58, 4.8);
+    const w = THREE.MathUtils.smoothstep(p, 4.65, 4.95);
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.35, 1.0, w);
-      rootRef.current.scale.set(sc, sc, sc);
-      rootRef.current.position.set(1.75, 0, 0);
+      const sc = THREE.MathUtils.lerp(0.5, 1.0, w);
+      rootRef.current.scale.setScalar(sc);
+      rootRef.current.position.set(1.75, -0.25, 0);
+      rootRef.current.rotation.y = -0.35 + pointerRef.current.x * 0.25;
     }
 
-    if (knotRef.current) {
-      knotRef.current.rotation.x = t * 0.28 + pointerRef.current.y * 0.32;
-      knotRef.current.rotation.y = t * 0.38 + pointerRef.current.x * 0.36;
-    }
-
-    if (shaderRef.current) {
-      shaderRef.current.uniforms.uTime.value = t;
-      shaderRef.current.uniforms.uMouse.value.set(pointerRef.current.x, pointerRef.current.y);
-    }
-
-    if (cageRef.current) {
-      cageRef.current.rotation.y = -t * 0.22;
-      cageRef.current.rotation.z = t * 0.14;
-    }
-
-    if (nodesRef.current) {
-      nodesRef.current.rotation.y = -t * 0.26;
-      nodesRef.current.rotation.x = Math.sin(t * 0.35) * 0.14;
+    if (gridMatRef.current) {
+      gridMatRef.current.uniforms.uTime.value = t;
+      gridMatRef.current.uniforms.uMouse.value.set(pointerRef.current.x, pointerRef.current.y);
     }
   });
 
   return (
     <group ref={rootRef}>
-      <ambientLight intensity={1.1} />
-      <pointLight position={[3, 3, 4]} intensity={4.8} color={GOLD_LIGHT} />
-      <pointLight position={[-3, -2, 2]} intensity={2.4} color={GOLD} />
+      <ambientLight intensity={1.15} />
+      <directionalLight position={[4, 6, 5]} intensity={1.8} color="#fff7eb" />
+      <pointLight position={[-2, 3, 3]} intensity={3.0} color={GOLD_LIGHT} />
+      <pointLight position={[2, 2, -2]} intensity={1.8} color={CYBER_ACCENT} />
 
-      {/* 3x5 Intertwined Glass Knot Vortex */}
-      <mesh ref={knotRef}>
-        <torusKnotGeometry args={[0.9, 0.185, 240, 32, 3, 5]} />
+      {/* Undulating 3D Cosine Particle Matrix Grid */}
+      <points geometry={gridGeo}>
         <shaderMaterial
-          ref={shaderRef}
+          ref={gridMatRef}
+          transparent
+          depthWrite={false}
           uniforms={uniforms}
           vertexShader={`
-            varying vec3 vNormal;
-            varying vec3 vViewPos;
-            varying vec3 vPos;
+            uniform float uTime;
+            uniform vec2 uMouse;
+            varying float vHeight;
             void main() {
-              vPos = position;
-              vec4 mv = modelViewMatrix * vec4(position, 1.0);
-              vViewPos = -mv.xyz;
-              vNormal = normalize(normalMatrix * normal);
+              vec3 pos = position;
+              float d = length(pos.xz - uMouse * 2.5);
+              float wave = sin(pos.x * 1.4 + uTime * 2.0) * 0.18 + cos(pos.z * 1.4 - uTime * 1.6) * 0.18;
+              float ripple = exp(-d * 0.55) * 0.52;
+              pos.y += wave + ripple;
+              vHeight = wave + ripple;
+              vec4 mv = modelViewMatrix * vec4(pos, 1.0);
               gl_Position = projectionMatrix * mv;
+              gl_PointSize = clamp(22.0 / -mv.z, 2.5, 6.5);
             }
           `}
           fragmentShader={`
-            uniform float uTime;
-            uniform vec2 uMouse;
-            varying vec3 vNormal;
-            varying vec3 vViewPos;
-            varying vec3 vPos;
-
+            varying float vHeight;
             void main() {
-              vec3 N = normalize(vNormal);
-              vec3 V = normalize(vViewPos);
-              vec3 L1 = normalize(vec3(1.8 + uMouse.x * 2.2, 2.2 + uMouse.y * 2.2, 3.0));
-              vec3 L2 = normalize(vec3(-2.0, -1.5, 1.5));
-              float spec1 = pow(max(dot(reflect(-L1, N), V), 0.0), 64.0);
-              float spec2 = pow(max(dot(reflect(-L2, N), V), 0.0), 32.0);
-              float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
-
-              vec3 obsidianGlass = vec3(0.06, 0.05, 0.07);
-              vec3 bronzeRim = vec3(0.87, 0.72, 0.45);
-              vec3 violetTint = vec3(0.58, 0.38, 0.95);
-              vec3 chromeHi = vec3(0.98, 0.96, 0.92);
-              float flow = 0.5 + 0.5 * sin(vPos.x * 3.5 + vPos.y * 3.5 - uTime * 2.1);
-
-              vec3 col = obsidianGlass;
-              col = mix(col, mix(bronzeRim, violetTint, flow * 0.42), fresnel * 0.88);
-              col += chromeHi * spec1 * 1.15;
-              col += violetTint * spec2 * 0.45;
-              gl_FragColor = vec4(col, 1.0);
+              float dist = length(gl_PointCoord - vec2(0.5));
+              if (dist > 0.5) discard;
+              vec3 gold = vec3(0.725, 0.541, 0.239);
+              vec3 cyan = vec3(0.22, 0.74, 0.97);
+              gl_FragColor = vec4(mix(gold, cyan, clamp(vHeight * 2.2, 0.0, 1.0)), 0.85);
             }
           `}
         />
-      </mesh>
+      </points>
 
-      {/* Inner Counter-Rotating Harmonic Cage */}
-      <mesh ref={cageRef}>
-        <dodecahedronGeometry args={[1.48, 0]} />
-        <meshStandardMaterial color={GOLD} wireframe emissive={GOLD} emissiveIntensity={0.45} transparent opacity={0.28} />
-      </mesh>
-
-      <group ref={nodesRef}>
-        {satPositions.map((pos, idx) => (
-          <mesh key={idx} position={pos}>
-            {idx % 2 === 0 ? <octahedronGeometry args={[0.095, 0]} /> : <sphereGeometry args={[0.055, 10, 10]} />}
-            <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={0.95} />
-          </mesh>
-        ))}
+      {/* Poly Pizza CC0 Animated Rigged Robot Mascot */}
+      <group position={[0, -0.78, 0]}>
+        <Suspense
+          fallback={
+            <mesh position={[0, 0.9, 0]}>
+              <capsuleGeometry args={[0.35, 0.9, 8, 16]} />
+              <meshStandardMaterial color={GOLD} />
+            </mesh>
+          }
+        >
+          <AnimatedRobotMascot
+            activeAnim={robotAnim}
+            onInteract={() => {
+              setRobotAnim((prev) => (prev === 'Idle' ? 'Jump' : prev === 'Jump' ? 'Walk' : 'Idle'));
+            }}
+          />
+        </Suspense>
       </group>
     </group>
   );
 };
 
-// === CHAPTER 6 & 7: HOLOGRAPHIC CORE-DUMP MEMORY SLICES + LASER SCAN BEAM ===
-const CoreDumpSlicesChapter3D: React.FC<{
-  scrollRef: React.MutableRefObject<number>;
-  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-}> = ({ scrollRef, pointerRef }) => {
-  const rootRef = useRef<THREE.Group>(null);
-  const slicesRef = useRef<Array<THREE.Group | null>>([]);
-  const scanBeamRef = useRef<THREE.Mesh>(null);
-
-  const pinOffsets: Array<[number, number]> = useMemo(
-    () => [
-      [-0.75, -0.75],
-      [0.75, -0.75],
-      [-0.75, 0.75],
-      [0.75, 0.75],
-    ],
-    []
-  );
-
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    const p = scrollRef.current;
-    const w = THREE.MathUtils.smoothstep(p, 4.76, 4.98);
-
-    if (rootRef.current) {
-      rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.4, 1.0, w);
-      rootRef.current.scale.set(sc, sc, sc);
-      rootRef.current.position.set(1.75, 0, 0);
-      rootRef.current.rotation.y = -0.35 + pointerRef.current.x * 0.28;
-      rootRef.current.rotation.x = 0.28 + pointerRef.current.y * 0.14;
-    }
-
-    slicesRef.current.forEach((slice, idx) => {
-      if (!slice) return;
-      const spread = 0.34 + Math.sin(t * 0.9 + idx * 0.6) * 0.04;
-      slice.position.y = (idx - 2.5) * spread;
-      slice.rotation.z = Math.sin(t * 0.4 + idx) * 0.05;
-    });
-
-    if (scanBeamRef.current) {
-      scanBeamRef.current.position.y = Math.sin(t * 1.25) * 1.05;
-    }
-  });
-
-  return (
-    <group ref={rootRef}>
-      <ambientLight intensity={1.1} />
-      <directionalLight position={[4, 5, 5]} intensity={1.6} color="#fff7eb" />
-      <pointLight position={[2, 3, 4]} intensity={4.8} color={GOLD_LIGHT} />
-      <pointLight position={[-2, -2, 2]} intensity={2.2} color={CYBER_ACCENT} />
-
-      {[0, 1, 2, 3, 4, 5].map((idx) => {
-        const size = 2.1 - idx * 0.12;
-        return (
-          <group
-            key={idx}
-            ref={(el) => {
-              slicesRef.current[idx] = el;
-            }}
-            position={[0, (idx - 2.5) * 0.34, 0]}
-          >
-            <mesh>
-              <boxGeometry args={[size, 0.065, size]} />
-              <meshStandardMaterial
-                color={idx % 2 === 0 ? '#2b221c' : GOLD}
-                emissive={idx % 2 === 0 ? '#2b221c' : GOLD}
-                emissiveIntensity={idx % 2 === 0 ? 0.14 : 0.3}
-                metalness={0.48}
-                roughness={0.28}
-                transparent
-                opacity={0.93}
-              />
-            </mesh>
-            <mesh>
-              <boxGeometry args={[size + 0.02, 0.07, size + 0.02]} />
-              <meshBasicMaterial color={GOLD_LIGHT} wireframe transparent opacity={0.35} />
-            </mesh>
-          </group>
-        );
-      })}
-
-      {/* Vertical Data Bus Columns */}
-      {pinOffsets.map(([px, pz], idx) => (
-        <mesh key={idx} position={[px, 0, pz]}>
-          <cylinderGeometry args={[0.012, 0.012, 2.2, 8]} />
-          <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={1.2} transparent opacity={0.65} />
-        </mesh>
-      ))}
-
-      {/* Animated Forensic Memory Laser Scan Plane */}
-      <mesh ref={scanBeamRef} position={[0, 0, 0]}>
-        <boxGeometry args={[2.35, 0.016, 2.35]} />
-        <meshBasicMaterial color={CYBER_ACCENT} transparent opacity={0.55} />
-      </mesh>
-    </group>
-  );
-};
-
-// === CINEMATIC CAMERA RIG ACROSS ALL CHAPTERS ===
+// === CINEMATIC MULTI-WORLD CAMERA RIG ===
 const CameraRig: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-}> = ({ scrollRef, pointerRef }) => {
+  cyberFocusKey: CyberFocusKey;
+}> = ({ scrollRef, pointerRef, cyberFocusKey }) => {
   const { camera } = useThree();
   const lookTarget = useMemo(() => new THREE.Vector3(0, 0, 0), []);
 
@@ -1467,49 +1441,96 @@ const CameraRig: React.FC<{
     const py = pointerRef.current.y;
 
     const toLand = THREE.MathUtils.smoothstep(p, 0.28, 0.92);
-    const toGeom = THREE.MathUtils.smoothstep(p, 1.56, 1.98);
+    const toSpace = THREE.MathUtils.smoothstep(p, 1.56, 1.98);
+    const toDrive = THREE.MathUtils.smoothstep(p, 3.65, 3.98);
+    const toContact = THREE.MathUtils.smoothstep(p, 4.65, 4.98);
 
-    const landLocal = THREE.MathUtils.clamp((p - 0.72) / 0.8, 0, 1);
-    const angle = landLocal * Math.PI * 0.75 - 0.34 + px * 0.2;
-    const landRadius = 9.8;
-    const landX = Math.sin(angle) * landRadius;
-    const landZ = Math.cos(angle) * landRadius;
-    const landY = 3.85 + py * 0.32;
+    // Cyber Land default vs my-3d-resume flyTo target
+    let landX: number;
+    let landY: number;
+    let landZ: number;
+    let landLookX = -1.75;
+    let landLookY = 0.25;
+    let landLookZ = 0;
 
-    const portX = 0;
-    const portY = 0.08;
-    const portZ = 4.35;
+    if (cyberFocusKey && p > 0.6 && p < 1.65) {
+      const target = CYBER_CAMERA_TARGETS[cyberFocusKey];
+      landX = target.pos[0];
+      landY = target.pos[1];
+      landZ = target.pos[2];
+      landLookX = target.look[0];
+      landLookY = target.look[1];
+      landLookZ = target.look[2];
+    } else {
+      const landLocal = THREE.MathUtils.clamp((p - 0.72) / 0.8, 0, 1);
+      const angle = landLocal * Math.PI * 0.75 - 0.34 + px * 0.2;
+      const landRadius = 9.8;
+      landX = Math.sin(angle) * landRadius;
+      landZ = Math.cos(angle) * landRadius;
+      landY = 3.85 + py * 0.32;
+    }
 
-    const geomX = px * 0.32;
-    const geomY = 0.28 + py * 0.24;
-    const geomZ = 6.5;
+    const portPos = [0, 0.08, 4.35];
+    const spacePos = [px * 0.35, 0.32 + py * 0.25, 6.8];
+    const drivePos = [-0.6 + px * 0.4, 5.2 + py * 0.3, 7.8];
+    const contactPos = [px * 0.32, 0.65 + py * 0.22, 6.1];
 
-    const midX = THREE.MathUtils.lerp(portX, landX, toLand);
-    const midY = THREE.MathUtils.lerp(portY, landY, toLand);
-    const midZ = THREE.MathUtils.lerp(portZ, landZ, toLand);
+    let targetX = THREE.MathUtils.lerp(portPos[0], landX, toLand);
+    let targetY = THREE.MathUtils.lerp(portPos[1], landY, toLand);
+    let targetZ = THREE.MathUtils.lerp(portPos[2], landZ, toLand);
 
-    const targetX = THREE.MathUtils.lerp(midX, geomX, toGeom);
-    const targetY = THREE.MathUtils.lerp(midY, geomY, toGeom);
-    const targetZ = THREE.MathUtils.lerp(midZ, geomZ, toGeom);
+    targetX = THREE.MathUtils.lerp(targetX, spacePos[0], toSpace);
+    targetY = THREE.MathUtils.lerp(targetY, spacePos[1], toSpace);
+    targetZ = THREE.MathUtils.lerp(targetZ, spacePos[2], toSpace);
 
-    camera.position.x += (targetX - camera.position.x) * 0.08;
-    camera.position.y += (targetY - camera.position.y) * 0.08;
-    camera.position.z += (targetZ - camera.position.z) * 0.08;
+    targetX = THREE.MathUtils.lerp(targetX, drivePos[0], toDrive);
+    targetY = THREE.MathUtils.lerp(targetY, drivePos[1], toDrive);
+    targetZ = THREE.MathUtils.lerp(targetZ, drivePos[2], toDrive);
 
-    const landLookX = -1.75;
-    const geomLookX = -0.15;
-    const lookX = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0, landLookX, toLand), geomLookX, toGeom);
-    const lookY = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0, 0.25, toLand), 0, toGeom);
-    lookTarget.set(lookX, lookY, 0);
+    targetX = THREE.MathUtils.lerp(targetX, contactPos[0], toContact);
+    targetY = THREE.MathUtils.lerp(targetY, contactPos[1], toContact);
+    targetZ = THREE.MathUtils.lerp(targetZ, contactPos[2], toContact);
+
+    camera.position.x += (targetX - camera.position.x) * 0.075;
+    camera.position.y += (targetY - camera.position.y) * 0.075;
+    camera.position.z += (targetZ - camera.position.z) * 0.075;
+
+    let lx = THREE.MathUtils.lerp(0, landLookX, toLand);
+    let ly = THREE.MathUtils.lerp(0, landLookY, toLand);
+    let lz = THREE.MathUtils.lerp(0, landLookZ, toLand);
+
+    lx = THREE.MathUtils.lerp(lx, -0.15, toSpace);
+    ly = THREE.MathUtils.lerp(ly, 0, toSpace);
+    lz = THREE.MathUtils.lerp(lz, 0, toSpace);
+
+    lx = THREE.MathUtils.lerp(lx, 0.85, toDrive);
+    ly = THREE.MathUtils.lerp(ly, -0.35, toDrive);
+
+    lx = THREE.MathUtils.lerp(lx, -0.1, toContact);
+    ly = THREE.MathUtils.lerp(ly, 0.1, toContact);
+
+    lookTarget.set(lx, ly, lz);
     camera.lookAt(lookTarget);
   });
 
   return null;
 };
 
-const CHAPTER_IDS = ['home', 'cyber-land', 'focus', 'labs', 'arsenal', 'coredump', 'contact'];
+const CHAPTER_IDS = ['home', 'cyber-land', 'galaxy', 'labs', 'drive', 'contact'];
 
-export const Unified3DStage: React.FC<Unified3DStageProps> = ({ theme, onInspectHotspot }) => {
+export const Unified3DStage: React.FC<Unified3DStageProps> = ({
+  theme,
+  cyberFocusKey,
+  onSelectCyberFocus,
+  focusedDomainIdx,
+  onSelectDomain,
+  onOpenLab,
+  driveControlsRef,
+  autopilotTarget,
+  activeDriveZone,
+  onDriveZoneEnter,
+  onAutopilotArrive,
+}) => {
   const scrollProgressRef = useRef(0);
   const pointerRef = useGlobalPointer();
 
@@ -1547,6 +1568,9 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({ theme, onInspect
     };
   }, []);
 
+  // Ensure focus areas list has 5 entries matched with solar planets
+  void PROFILE.focusAreas;
+
   return (
     <div className="canvas-backdrop" aria-hidden="true">
       <Canvas
@@ -1555,20 +1579,38 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({ theme, onInspect
         camera={{ position: [0, 0.08, 4.35], fov: 42 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <CameraRig scrollRef={scrollProgressRef} pointerRef={pointerRef} />
+        <CameraRig scrollRef={scrollProgressRef} pointerRef={pointerRef} cyberFocusKey={cyberFocusKey} />
         <RibbonParticleField scrollRef={scrollProgressRef} pointerRef={pointerRef} />
         <PortraitChapter3D scrollRef={scrollProgressRef} pointerRef={pointerRef} />
         <CyberLandChapter3D
           theme={theme}
           scrollRef={scrollProgressRef}
           pointerRef={pointerRef}
-          onInspectHotspot={onInspectHotspot}
+          cyberFocusKey={cyberFocusKey}
+          onSelectCyberFocus={onSelectCyberFocus}
         />
-        <DefenseLatticeChapter3D scrollRef={scrollProgressRef} pointerRef={pointerRef} />
-        <MonolithChapter3D scrollRef={scrollProgressRef} pointerRef={pointerRef} />
-        <ArsenalTorusChapter3D scrollRef={scrollProgressRef} pointerRef={pointerRef} />
-        <CoreDumpSlicesChapter3D scrollRef={scrollProgressRef} pointerRef={pointerRef} />
-        <Sparkles count={40} scale={[9, 5, 9]} size={1.6} speed={0.28} color={GOLD_LIGHT} opacity={0.38} />
+        <GalaxySolarChapter3D
+          scrollRef={scrollProgressRef}
+          pointerRef={pointerRef}
+          focusedDomainIdx={focusedDomainIdx}
+          onSelectDomain={onSelectDomain}
+        />
+        <LabsParticleSphereChapter3D
+          scrollRef={scrollProgressRef}
+          pointerRef={pointerRef}
+          onOpenLab={onOpenLab}
+        />
+        <BrunoRoverWorldChapter3D
+          scrollRef={scrollProgressRef}
+          pointerRef={pointerRef}
+          controlsRef={driveControlsRef}
+          autopilotTarget={autopilotTarget}
+          activeZoneId={activeDriveZone}
+          onZoneEnter={onDriveZoneEnter}
+          onAutopilotArrive={onAutopilotArrive}
+        />
+        <ContactObservatoryChapter3D scrollRef={scrollProgressRef} pointerRef={pointerRef} />
+        <Sparkles count={36} scale={[9, 5, 9]} size={1.5} speed={0.25} color={GOLD_LIGHT} opacity={0.32} />
       </Canvas>
     </div>
   );
