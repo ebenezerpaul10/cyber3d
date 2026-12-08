@@ -85,7 +85,6 @@ export function App() {
   const [utcTime, setUtcTime] = useState('--:--');
   const [activeNav, setActiveNav] = useState('home');
   const [scrolledHeader, setScrolledHeader] = useState(false);
-  const [heroScrollRatio, setHeroScrollRatio] = useState(0);
   const [transitionVeil, setTransitionVeil] = useState(false);
 
   // Act 2: Cyber Land interactive camera fly-to (my-3d-resume)
@@ -112,6 +111,8 @@ export function App() {
   const [hoveredTool, setHoveredTool] = useState<{ name: string; role: string } | null>(null);
   const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
   const [splineLabOpen, setSplineLabOpen] = useState(false);
+  const [resetPropsSignal, setResetPropsSignal] = useState(0);
+  const realmHudRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   // Act 6: Infinite-Loop Walking Robo Spidey
   const [robotGait, setRobotGait] = useState<RobotGait>('Walk');
@@ -188,17 +189,50 @@ export function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Scroll tracking across the 6 chapters
+  // Scroll tracking & synchronized 60fps realm portal blur/dissolve across the 6 worlds
   useEffect(() => {
     const ids = NAV_ITEMS.map((item) => item.id);
     let lastChapter = 'home';
+    let rafId = 0;
 
-    const onScroll = () => {
+    const updateScrollAndRealms = () => {
+      rafId = 0;
       const y = window.scrollY;
       const vh = window.innerHeight || 900;
 
       setScrolledHeader(y > 40);
-      setHeroScrollRatio(Math.min(1, Math.max(0, y / (vh * 0.75))));
+
+      const tops = ids.map((id) => {
+        const el = document.getElementById(id);
+        return el ? el.offsetTop : 0;
+      });
+
+      let p = 0;
+      if (y <= tops[0]) {
+        p = 0;
+      } else if (y >= tops[tops.length - 1]) {
+        p = tops.length - 1;
+      } else {
+        for (let i = 0; i < tops.length - 1; i++) {
+          if (y >= tops[i] && y <= tops[i + 1]) {
+            p = i + (y - tops[i]) / Math.max(1, tops[i + 1] - tops[i]);
+            break;
+          }
+        }
+      }
+
+      realmHudRefs.current.forEach((hudEl, idx) => {
+        if (!hudEl) return;
+        const dist = Math.abs(p - idx);
+        const norm = Math.max(0, dist - 0.12);
+        const blurPx = Math.min(14, norm * 22);
+        const opacity = Math.max(0.05, 1 - norm * 1.48);
+        const scale = 1 - Math.min(0.075, norm * 0.11);
+        const shiftY = (idx - p) * 28;
+        hudEl.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+        hudEl.style.opacity = opacity.toFixed(3);
+        hudEl.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+      });
 
       const probe = y + vh * 0.35;
       let current = 'home';
@@ -217,8 +251,18 @@ export function App() {
       }
     };
 
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScrollAndRealms);
+    };
+
+    updateScrollAndRealms();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   // WASD (+ optional Arrow keys) controls for Cyber Drive car
@@ -344,6 +388,7 @@ export function App() {
           activeDriveZone={activeDriveZone}
           onDriveZoneEnter={setActiveDriveZone}
           onAutopilotArrive={() => setAutopilotTarget(null)}
+          resetPropsSignal={resetPropsSignal}
           robotGait={robotGait}
           onCycleRobotGait={cycleRobotGait}
         />
@@ -458,92 +503,101 @@ export function App() {
       <main className="editorial-main">
         {/* ACT I: 01 PORTRAIT (KEPT SAFE) */}
         <section id="home" className="chapter chapter-hero">
-          <motion.div
-            className="hero-editorial-block realm-hud realm-hud-hero"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, ease: GRAND_EASE }}
-            style={{
-              opacity: 1 - heroScrollRatio * 1.15,
-              transform: `translateY(${heroScrollRatio * 55}px) scale(${1 - heroScrollRatio * 0.08})`,
+          <div
+            className="realm-portal-wrap"
+            ref={(el) => {
+              realmHudRefs.current[0] = el;
             }}
           >
-            <div className="hero-status-bar">
-              <span className="status-beacon" aria-hidden="true" />
-              <span className="editorial-kicker">
-                REALM 01 // THE SANCTUARY · OPEN TO INTERNSHIPS &amp; SOC ROLES
-              </span>
-            </div>
+            <motion.div
+              className="hero-editorial-block realm-hud realm-hud-hero"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.9, ease: GRAND_EASE }}
+            >
+              <div className="hero-status-bar">
+                <span className="status-beacon" aria-hidden="true" />
+                <span className="editorial-kicker">
+                  REALM 01 // THE SANCTUARY · OPEN TO INTERNSHIPS &amp; SOC ROLES
+                </span>
+              </div>
 
-            <h1 className="display-serif hero-fluid-heading">
-              <FluidKineticText text="Ebenezer" as="span" radius={140} strength={1.1} enableSound />
-              <br />
-              <FluidKineticText
-                text="Paul G."
-                as="span"
-                className="gold-italic"
-                radius={140}
-                strength={1.15}
-                enableSound
-              />
-            </h1>
+              <h1 className="display-serif hero-fluid-heading">
+                <FluidKineticText text="Ebenezer" as="span" radius={140} strength={1.1} enableSound />
+                <br />
+                <FluidKineticText
+                  text="Paul G."
+                  as="span"
+                  className="gold-italic"
+                  radius={140}
+                  strength={1.15}
+                  enableSound
+                />
+              </h1>
 
-            <p className="editorial-lead">
-              Cybersecurity student at <strong>{PROFILE.education.institution}</strong> &amp;
-              aspiring <strong>Security Analyst</strong>. Drift across a levitating SOC citadel, a
-              3D Solar System, GLSL resonance labs, a drivable expanse, and an endless horizon.
-            </p>
+              <p className="editorial-lead">
+                Cybersecurity student at <strong>{PROFILE.education.institution}</strong> &amp;
+                aspiring <strong>Security Analyst</strong>. Drift across a levitating SOC citadel, a
+                3D Solar System, GLSL resonance labs, a drivable expanse, and an endless horizon.
+              </p>
 
-            <div className="hero-telemetry-pills">
-              <span className="telemetry-chip">SOC &amp; Threat Triage</span>
-              <span className="telemetry-chip">Kali Hyprland · Dual-Boot</span>
-              <span className="telemetry-chip">Singanallur · IST</span>
-            </div>
+              <div className="hero-telemetry-pills">
+                <span className="telemetry-chip">SOC &amp; Threat Triage</span>
+                <span className="telemetry-chip">Kali Hyprland · Dual-Boot</span>
+                <span className="telemetry-chip">Singanallur · IST</span>
+              </div>
 
-            <div className="hero-actions-row">
+              <div className="hero-actions-row">
+                <button
+                  type="button"
+                  className="editorial-btn-primary hoverable"
+                  onClick={() => scrollToChapter('cyber-land')}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  <span>Enter Cyber Land</span>
+                  <ArrowDown size={15} className="bounce-subtle" />
+                </button>
+                <button
+                  type="button"
+                  className="editorial-btn-ghost hoverable"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    handleToggleJazz();
+                  }}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  <span>{jazzOn ? 'Jazz: Playing' : 'Play Lo-Fi Jazz'}</span>
+                </button>
+              </div>
+
               <button
                 type="button"
-                className="editorial-btn-primary hoverable"
+                className="hero-scroll-horizon hoverable"
                 onClick={() => scrollToChapter('cyber-land')}
                 onMouseEnter={() => soundEngine.playHover()}
               >
-                <span>Enter Cyber Land</span>
-                <ArrowDown size={15} className="bounce-subtle" />
+                <span className="horizon-line" />
+                <span className="horizon-label">DESCEND INTO THE WORLDS · 01 / 06</span>
               </button>
-              <button
-                type="button"
-                className="editorial-btn-ghost hoverable"
-                onClick={() => {
-                  soundEngine.playClick();
-                  handleToggleJazz();
-                }}
-                onMouseEnter={() => soundEngine.playHover()}
-              >
-                <span>{jazzOn ? 'Jazz: Playing' : 'Play Lo-Fi Jazz'}</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className="hero-scroll-horizon hoverable"
-              onClick={() => scrollToChapter('cyber-land')}
-              onMouseEnter={() => soundEngine.playHover()}
-            >
-              <span className="horizon-line" />
-              <span className="horizon-label">DESCEND INTO THE WORLDS · 01 / 06</span>
-            </button>
-          </motion.div>
+            </motion.div>
+          </div>
         </section>
 
         {/* ACT II: 02 CYBER LAND (KEPT SAFE + INTERACTIVE ROOM CAMERA FLY-TO) */}
         <section id="cyber-land" className="chapter">
-          <motion.div
-            className="chapter-panel realm-hud"
-            initial={{ opacity: 0, y: 32 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
-            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          <div
+            className="realm-portal-wrap"
+            ref={(el) => {
+              realmHudRefs.current[1] = el;
+            }}
           >
+            <motion.div
+              className="chapter-panel realm-hud"
+              initial={{ opacity: 0, y: 32 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.78, ease: GRAND_EASE }}
+            >
             <span className="editorial-kicker">REALM 02 // FLOATING SOC CITADEL</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Command Desk &" as="span" radius={110} strength={0.95} />{' '}
@@ -641,150 +695,171 @@ export function App() {
                 <ArrowDown size={14} />
               </button>
             </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </section>
 
         {/* ACT III: 03 SOLAR SYSTEM & GALAXY */}
         <section id="galaxy" className="chapter">
-          <motion.div
-            className="chapter-panel realm-hud"
-            initial={{ opacity: 0, y: 32 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
-            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          <div
+            className="realm-portal-wrap"
+            ref={(el) => {
+              realmHudRefs.current[2] = el;
+            }}
           >
-            <span className="editorial-kicker">REALM 03 // ASTRAL ORBIT · SECURITY DOMAINS</span>
-            <h2 className="editorial-h2">
-              <FluidKineticText text="Five Orbiting" as="span" radius={110} strength={0.95} />{' '}
-              <FluidKineticText
-                text="Domains"
-                as="span"
-                className="gold-italic"
-                radius={110}
-                strength={0.95}
-              />
-            </h2>
-            <p className="editorial-body">
-              Each planet in orbit represents a core pillar of my security craft. Select a domain
-              to illuminate its trajectory.
-            </p>
+            <motion.div
+              className="chapter-panel realm-hud"
+              initial={{ opacity: 0, y: 32 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.78, ease: GRAND_EASE }}
+            >
+              <span className="editorial-kicker">REALM 03 // ASTRAL ORBIT · SECURITY DOMAINS</span>
+              <h2 className="editorial-h2">
+                <FluidKineticText text="Five Orbiting" as="span" radius={110} strength={0.95} />{' '}
+                <FluidKineticText
+                  text="Domains"
+                  as="span"
+                  className="gold-italic"
+                  radius={110}
+                  strength={0.95}
+                />
+              </h2>
+              <p className="editorial-body">
+                Each planet in orbit represents a core pillar of my security craft. Select a domain
+                to illuminate its trajectory.
+              </p>
 
-            <ol className="editorial-hairline-list">
-              {PROFILE.focusAreas.map((area, idx) => (
-                <li
-                  key={area.code}
-                  className={`hairline-row hoverable ${focusedDomainIdx === idx ? 'is-focused-domain' : ''}`}
-                  onMouseEnter={() => {
-                    soundEngine.playHover();
-                    setFocusedDomainIdx(idx);
-                  }}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setFocusedDomainIdx(idx);
-                  }}
-                >
-                  <span className="row-index">{area.code}</span>
-                  <div>
-                    <h3>
-                      <FluidKineticText text={area.title} as="span" radius={95} strength={0.75} />
-                    </h3>
-                    <p>{area.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </motion.div>
+              <ol className="editorial-hairline-list">
+                {PROFILE.focusAreas.map((area, idx) => (
+                  <li
+                    key={area.code}
+                    className={`hairline-row hoverable ${focusedDomainIdx === idx ? 'is-focused-domain' : ''}`}
+                    onMouseEnter={() => {
+                      soundEngine.playHover();
+                      setFocusedDomainIdx(idx);
+                    }}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setFocusedDomainIdx(idx);
+                    }}
+                  >
+                    <span className="row-index">{area.code}</span>
+                    <div>
+                      <h3>
+                        <FluidKineticText text={area.title} as="span" radius={95} strength={0.75} />
+                      </h3>
+                      <p>{area.desc}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </motion.div>
+          </div>
         </section>
 
         {/* ACT IV: 04 GLSL PARTICLE SPHERE & 3D FLOATING PROJECT CARDS */}
         <section id="labs" className="chapter">
-          <motion.div
-            className="chapter-panel realm-hud"
-            initial={{ opacity: 0, y: 32 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
-            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          <div
+            className="realm-portal-wrap"
+            ref={(el) => {
+              realmHudRefs.current[3] = el;
+            }}
           >
-            <span className="editorial-kicker">REALM 04 // RESONANCE SPHERE · CASE STUDIES</span>
-            <h2 className="editorial-h2">
-              <FluidKineticText text="Interactive" as="span" radius={110} strength={0.95} />{' '}
-              <FluidKineticText
-                text="Security Labs"
-                as="span"
-                className="gold-italic"
-                radius={110}
-                strength={0.95}
-              />
-            </h2>
+            <motion.div
+              className="chapter-panel realm-hud"
+              initial={{ opacity: 0, y: 32 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.78, ease: GRAND_EASE }}
+            >
+              <span className="editorial-kicker">REALM 04 // RESONANCE SPHERE · CASE STUDIES</span>
+              <h2 className="editorial-h2">
+                <FluidKineticText text="Interactive" as="span" radius={110} strength={0.95} />{' '}
+                <FluidKineticText
+                  text="Security Labs"
+                  as="span"
+                  className="gold-italic"
+                  radius={110}
+                  strength={0.95}
+                />
+              </h2>
 
-            <div className="editorial-filter-row">
-              {['All', 'SOC / Blue Team', 'Network & DFIR', 'AppSec / Offensive', 'System Hardening'].map(
-                (cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={`editorial-chip hoverable ${selectedCategory === cat ? 'is-selected' : ''}`}
+              <div className="editorial-filter-row">
+                {['All', 'SOC / Blue Team', 'Network & DFIR', 'AppSec / Offensive', 'System Hardening'].map(
+                  (cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`editorial-chip hoverable ${selectedCategory === cat ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSelectedCategory(cat);
+                      }}
+                      onMouseEnter={() => soundEngine.playHover()}
+                    >
+                      {cat}
+                    </button>
+                  )
+                )}
+              </div>
+
+              <div className="editorial-labs-list">
+                {filteredLabs.map((lab) => (
+                  <article
+                    key={lab.id}
+                    className="editorial-lab-row hoverable"
+                    onMouseEnter={() => soundEngine.playHover()}
                     onClick={() => {
                       soundEngine.playClick();
-                      setSelectedCategory(cat);
+                      setActiveLab(lab);
                     }}
-                    onMouseEnter={() => soundEngine.playHover()}
                   >
-                    {cat}
-                  </button>
-                )
-              )}
-            </div>
-
-            <div className="editorial-labs-list">
-              {filteredLabs.map((lab) => (
-                <article
-                  key={lab.id}
-                  className="editorial-lab-row hoverable"
-                  onMouseEnter={() => soundEngine.playHover()}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setActiveLab(lab);
-                  }}
-                >
-                  <div className="lab-row-head">
-                    <span className="micro-label">{lab.category}</span>
-                    <ArrowUpRight size={15} className="row-arrow" />
-                  </div>
-                  <h3>
-                    <FluidKineticText text={lab.title} as="span" radius={95} strength={0.75} />
-                  </h3>
-                  <p>{lab.summary}</p>
-                </article>
-              ))}
-            </div>
-          </motion.div>
+                    <div className="lab-row-head">
+                      <span className="micro-label">{lab.category}</span>
+                      <ArrowUpRight size={15} className="row-arrow" />
+                    </div>
+                    <h3>
+                      <FluidKineticText text={lab.title} as="span" radius={95} strength={0.75} />
+                    </h3>
+                    <p>{lab.summary}</p>
+                  </article>
+                ))}
+              </div>
+            </motion.div>
+          </div>
         </section>
 
         {/* ACT V: 05 BRUNO SIMON DRIVABLE 3D WORLD (POLY PIZZA CAR + ARSENAL + CORE DUMP) */}
         <section id="drive" className="chapter">
-          <motion.div
-            className="chapter-panel realm-hud"
-            initial={{ opacity: 0, y: 32 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
-            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          <div
+            className="realm-portal-wrap"
+            ref={(el) => {
+              realmHudRefs.current[4] = el;
+            }}
           >
-            <span className="editorial-kicker">REALM 05 // ENDLESS GRID · WASD TO DRIVE</span>
-            <h2 className="editorial-h2">
-              <FluidKineticText text="Drive the" as="span" radius={110} strength={0.95} />{' '}
-              <FluidKineticText
-                text="Arsenal Arena"
-                as="span"
-                className="gold-italic"
-                radius={110}
-                strength={0.95}
-              />
-            </h2>
-            <p className="editorial-body">
-              Use <strong>W / A / S / D</strong>, the drive pad below, or click any beacon to
-              autopilot the 3D car into a zone and unlock its tools &amp; playbooks.
-            </p>
+            <motion.div
+              className="chapter-panel realm-hud"
+              initial={{ opacity: 0, y: 32 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.78, ease: GRAND_EASE }}
+            >
+              <span className="editorial-kicker">REALM 05 // BRUNO-STYLE SANDBOX · WASD TO DRIVE</span>
+              <h2 className="editorial-h2">
+                <FluidKineticText text="Drive the" as="span" radius={110} strength={0.95} />{' '}
+                <FluidKineticText
+                  text="Arsenal Arena"
+                  as="span"
+                  className="gold-italic"
+                  radius={110}
+                  strength={0.95}
+                />
+              </h2>
+              <p className="editorial-body">
+                Drive with <strong>W / A / S / D</strong> or the pad below — smash the brick wall,
+                bowl a strike, launch off the ramp, or park in a fenced beacon to unlock tools.
+              </p>
 
             {/* Drive Controls + Autopilot Zone Selector */}
             <div className="drive-hud-row">
@@ -863,6 +938,16 @@ export function App() {
                 >
                   {arrowsDriveEnabled ? 'Arrows: Driving' : 'Enable Arrow Keys'}
                 </button>
+                <button
+                  type="button"
+                  className="editorial-chip hoverable"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setResetPropsSignal((s) => s + 1);
+                  }}
+                >
+                  <RotateCcw size={11} /> Reset Bricks &amp; Pins
+                </button>
               </div>
             </div>
 
@@ -937,103 +1022,111 @@ export function App() {
                 <span>Interactive 3D Glass Lab (Spline)</span>
               </button>
             </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </section>
 
         {/* ACT VI: 06 INFINITE HORIZON & WALKING ROBO SPIDEY */}
         <section id="contact" className="chapter chapter-contact">
-          <motion.div
-            className="chapter-panel realm-hud"
-            initial={{ opacity: 0, y: 32 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 'some' }}
-            transition={{ duration: 0.78, ease: GRAND_EASE }}
+          <div
+            className="realm-portal-wrap"
+            ref={(el) => {
+              realmHudRefs.current[5] = el;
+            }}
           >
-            <span className="editorial-kicker">REALM 06 // THE INFINITE HORIZON</span>
-            <h2 className="editorial-h2">
-              <FluidKineticText text="Available for" as="span" radius={110} strength={0.95} />{' '}
-              <FluidKineticText
-                text="Security Internships"
-                as="span"
-                className="gold-italic"
-                radius={110}
-                strength={0.95}
-              />
-            </h2>
-            <p className="editorial-body">
-              Based in{' '}
-              <strong>
-                {PROFILE.location.neighborhood}, {PROFILE.location.city}
-              </strong>{' '}
-              ({PROFILE.location.tzLabel}). Robo Spidey traverses this endless terrain in a locked
-              stride loop — click it or switch its gait below, or reach out directly.
-            </p>
+            <motion.div
+              className="chapter-panel realm-hud"
+              initial={{ opacity: 0, y: 32 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.78, ease: GRAND_EASE }}
+            >
+              <span className="editorial-kicker">REALM 06 // THE INFINITE HORIZON</span>
+              <h2 className="editorial-h2">
+                <FluidKineticText text="Available for" as="span" radius={110} strength={0.95} />{' '}
+                <FluidKineticText
+                  text="Security Internships"
+                  as="span"
+                  className="gold-italic"
+                  radius={110}
+                  strength={0.95}
+                />
+              </h2>
+              <p className="editorial-body">
+                Based in{' '}
+                <strong>
+                  {PROFILE.location.neighborhood}, {PROFILE.location.city}
+                </strong>{' '}
+                ({PROFILE.location.tzLabel}). Robo Spidey traverses this endless terrain in a locked
+                stride loop — click it or switch its gait below, or reach out directly.
+              </p>
 
-            <div className="editorial-filter-row">
-              {(['Walk', 'Run', 'Jump', 'Idle'] as const).map((gait) => (
+              <div className="editorial-filter-row">
+                {(['Walk', 'Run', 'Jump', 'Idle'] as const).map((gait) => (
+                  <button
+                    key={gait}
+                    type="button"
+                    className={`editorial-chip hoverable ${robotGait === gait ? 'is-selected' : ''}`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setRobotGait(gait);
+                    }}
+                    onMouseEnter={() => soundEngine.playHover()}
+                  >
+                    Spidey: {gait}
+                  </button>
+                ))}
+              </div>
+
+              <div className="hero-actions-row">
                 <button
-                  key={gait}
                   type="button"
-                  className={`editorial-chip hoverable ${robotGait === gait ? 'is-selected' : ''}`}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setRobotGait(gait);
-                  }}
+                  className="editorial-btn-primary hoverable"
+                  onClick={handleCopyEmail}
                   onMouseEnter={() => soundEngine.playHover()}
                 >
-                  Spidey: {gait}
+                  {copiedEmail ? <Check size={15} /> : <Copy size={15} />}
+                  <span>{copiedEmail ? 'Email Copied' : PROFILE.email}</span>
                 </button>
-              ))}
-            </div>
 
-            <div className="hero-actions-row">
-              <button
-                type="button"
-                className="editorial-btn-primary hoverable"
-                onClick={handleCopyEmail}
-                onMouseEnter={() => soundEngine.playHover()}
-              >
-                {copiedEmail ? <Check size={15} /> : <Copy size={15} />}
-                <span>{copiedEmail ? 'Email Copied' : PROFILE.email}</span>
-              </button>
+                <a
+                  href={PROFILE.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="editorial-btn-ghost hoverable"
+                  onClick={() => soundEngine.playClick()}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  <span>GitHub</span>
+                  <ExternalLink size={14} />
+                </a>
 
-              <a
-                href={PROFILE.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="editorial-btn-ghost hoverable"
-                onClick={() => soundEngine.playClick()}
-                onMouseEnter={() => soundEngine.playHover()}
-              >
-                <span>GitHub</span>
-                <ExternalLink size={14} />
-              </a>
+                <a
+                  href={PROFILE.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="editorial-btn-ghost hoverable"
+                  onClick={() => soundEngine.playClick()}
+                  onMouseEnter={() => soundEngine.playHover()}
+                >
+                  <span>LinkedIn</span>
+                  <ExternalLink size={14} />
+                </a>
+              </div>
 
-              <a
-                href={PROFILE.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="editorial-btn-ghost hoverable"
-                onClick={() => soundEngine.playClick()}
-                onMouseEnter={() => soundEngine.playHover()}
-              >
-                <span>LinkedIn</span>
-                <ExternalLink size={14} />
-              </a>
-            </div>
-
-            <div className="contact-meta-foot">
-              <span>
-                <MapPin size={13} /> {PROFILE.location.neighborhood}, {PROFILE.location.city}
-              </span>
-              <span>
-                <GraduationCap size={13} /> {PROFILE.education.institution}
-              </span>
-              <span>
-                <Cpu size={13} /> {PROFILE.osSetup.primary}
-              </span>
-            </div>
-          </motion.div>
+              <div className="contact-meta-foot">
+                <span>
+                  <MapPin size={13} /> {PROFILE.location.neighborhood}, {PROFILE.location.city}
+                </span>
+                <span>
+                  <GraduationCap size={13} /> {PROFILE.education.institution}
+                </span>
+                <span>
+                  <Cpu size={13} /> {PROFILE.osSetup.primary}
+                </span>
+              </div>
+            </motion.div>
+          </div>
         </section>
       </main>
 

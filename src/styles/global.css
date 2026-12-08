@@ -447,6 +447,13 @@ html[data-theme='light'] .zoop-layer-accent {
 }
 
 /* Frameless Surreal World HUD — floats inside the 3D scene without webpage card boxes */
+.realm-portal-wrap {
+  width: 100%;
+  max-width: 555px;
+  will-change: transform, opacity, filter;
+  transform-origin: left center;
+}
+
 .realm-hud {
   pointer-events: auto;
   position: relative;

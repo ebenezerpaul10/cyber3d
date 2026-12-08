@@ -130,6 +130,35 @@ class SoundEngine {
     osc.stop(now + 0.035);
   }
 
+  private lastImpactAt = 0;
+
+  public playImpact(strength = 0.65) {
+    if (!this.sfxEnabled) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastImpactAt < 48) return;
+    this.lastImpactAt = nowMs;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    const vol = Math.min(0.11, Math.max(0.02, strength * 0.085));
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(115 + Math.random() * 45, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
   public toggleJazz(): boolean {
     if (this.jazzEnabled) {
       this.stopJazz();
