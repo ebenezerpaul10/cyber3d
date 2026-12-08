@@ -26,6 +26,7 @@ interface Unified3DStageProps {
   activeDriveZone: string;
   onDriveZoneEnter: (zoneId: string) => void;
   onAutopilotArrive: () => void;
+  onOpenSplineLab: () => void;
   resetPropsSignal: number;
   robotGait: RobotGait;
   onCycleRobotGait: () => void;
@@ -1804,15 +1805,15 @@ const ContactObservatoryChapter3D: React.FC<{
       (rib.material as THREE.MeshBasicMaterial).opacity = edgeFade * 0.48;
     });
 
-    const aSpan = 12.0;
-    const zMin = -10.0;
+    const aSpan = 12.2;
+    const zMin = -13.8;
     archRefs.current.forEach((arch, idx) => {
       if (!arch) return;
       const baseZ = (idx / archCount) * aSpan;
       const wrappedZ = ((((baseZ - travelRef.current) % aSpan) + aSpan) % aSpan) + zMin;
       arch.position.set(0, -0.84, wrappedZ);
-      const backFade = THREE.MathUtils.smoothstep(wrappedZ, zMin, zMin + 2.4);
-      const frontFade = THREE.MathUtils.smoothstep(2.0, 0.4, wrappedZ);
+      const backFade = THREE.MathUtils.smoothstep(wrappedZ, zMin, zMin + 2.6);
+      const frontFade = THREE.MathUtils.smoothstep(-1.6, -3.4, wrappedZ);
       const visScale = backFade * frontFade;
       arch.scale.setScalar(Math.max(0.001, visScale));
     });
@@ -2098,15 +2099,13 @@ const CameraRig: React.FC<{
       landY = 3.85 + py * 0.32;
     }
 
-    // Dynamic Bruno-Simon Car Chase offset in Realm 05
+    // Dynamic Bruno Simon Isometric Chase Camera following car anywhere across 36x32m world
     const carP = carWorldPosRef.current;
-    const chaseOffsetX = THREE.MathUtils.clamp((carP.x - 1.45) * 0.42, -1.8, 1.8);
-    const chaseOffsetZ = THREE.MathUtils.clamp(carP.z * 0.42, -1.6, 1.6);
 
     const portPos = [0, 0.08, 4.35];
     const spacePos = [px * 0.35, 0.32 + py * 0.25, 6.8];
     const labsPos = [px * 0.28, 0.15 + py * 0.22, 6.4];
-    const drivePos = [-0.55 + chaseOffsetX + px * 0.32, 5.15 + py * 0.28, 7.6 + chaseOffsetZ];
+    const drivePos = [carP.x - 4.2 + px * 0.38, 6.35 + py * 0.28, carP.z + 7.8];
     const contactPos = [px * 0.32, 0.78 + py * 0.22, 6.45];
 
     let targetX = THREE.MathUtils.lerp(portPos[0], landX, toLand);
@@ -2129,9 +2128,9 @@ const CameraRig: React.FC<{
     targetY = THREE.MathUtils.lerp(targetY, contactPos[1], toContact);
     targetZ = THREE.MathUtils.lerp(targetZ, contactPos[2], toContact);
 
-    camera.position.x += (targetX - camera.position.x) * 0.075;
-    camera.position.y += (targetY - camera.position.y) * 0.075;
-    camera.position.z += (targetZ - camera.position.z) * 0.075;
+    camera.position.x += (targetX - camera.position.x) * 0.08;
+    camera.position.y += (targetY - camera.position.y) * 0.08;
+    camera.position.z += (targetZ - camera.position.z) * 0.08;
 
     let lx = THREE.MathUtils.lerp(0, landLookX, toLand);
     let ly = THREE.MathUtils.lerp(0, landLookY, toLand);
@@ -2145,9 +2144,9 @@ const CameraRig: React.FC<{
     ly = THREE.MathUtils.lerp(ly, 0, toLabs);
     lz = THREE.MathUtils.lerp(lz, 0, toLabs);
 
-    lx = THREE.MathUtils.lerp(lx, 0.72 + chaseOffsetX * 0.7, toDrive);
+    lx = THREE.MathUtils.lerp(lx, carP.x - 1.1, toDrive);
     ly = THREE.MathUtils.lerp(ly, -0.35, toDrive);
-    lz = THREE.MathUtils.lerp(lz, chaseOffsetZ * 0.65, toDrive);
+    lz = THREE.MathUtils.lerp(lz, carP.z - 0.15, toDrive);
 
     lx = THREE.MathUtils.lerp(lx, -0.08, toContact);
     ly = THREE.MathUtils.lerp(ly, 0.08, toContact);
@@ -2174,13 +2173,14 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
   activeDriveZone,
   onDriveZoneEnter,
   onAutopilotArrive,
+  onOpenSplineLab,
   resetPropsSignal,
   robotGait,
   onCycleRobotGait,
 }) => {
   const scrollProgressRef = useRef(0);
   const pointerRef = useGlobalPointer();
-  const carWorldPosRef = useRef(new THREE.Vector3(1.45, 0, 1.05));
+  const carWorldPosRef = useRef(new THREE.Vector3(0, 0, 1.4));
 
   useEffect(() => {
     const computeChapterFloat = () => {
@@ -2261,6 +2261,7 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
           activeZoneId={activeDriveZone}
           onZoneEnter={onDriveZoneEnter}
           onAutopilotArrive={onAutopilotArrive}
+          onOpenSplineLab={onOpenSplineLab}
           carWorldPosRef={carWorldPosRef}
           resetPropsSignal={resetPropsSignal}
         />

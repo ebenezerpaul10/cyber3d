@@ -104,10 +104,13 @@ export function App() {
     down: false,
     left: false,
     right: false,
+    boost: false,
+    hop: false,
   });
   const [activeDriveZone, setActiveDriveZone] = useState<string>(DRIVE_ZONES[0].id);
   const [autopilotTarget, setAutopilotTarget] = useState<{ x: number; z: number } | null>(null);
   const [arrowsDriveEnabled, setArrowsDriveEnabled] = useState(false);
+  const [driveFreeRoam, setDriveFreeRoam] = useState(false);
   const [hoveredTool, setHoveredTool] = useState<{ name: string; role: string } | null>(null);
   const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
   const [splineLabOpen, setSplineLabOpen] = useState(false);
@@ -276,7 +279,11 @@ export function App() {
       else if (k === 's') driveControlsRef.current.down = down;
       else if (k === 'a') driveControlsRef.current.left = down;
       else if (k === 'd') driveControlsRef.current.right = down;
-      else if (arrowsDriveEnabled) {
+      else if (e.key === 'Shift') driveControlsRef.current.boost = down;
+      else if (e.code === 'Space' && activeNav === 'drive') {
+        e.preventDefault();
+        driveControlsRef.current.hop = down;
+      } else if (arrowsDriveEnabled) {
         if (e.key === 'ArrowUp') {
           e.preventDefault();
           driveControlsRef.current.up = down;
@@ -305,7 +312,7 @@ export function App() {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  }, [arrowsDriveEnabled]);
+  }, [arrowsDriveEnabled, activeNav]);
 
   const handleToggleTheme = (next?: 'light' | 'dark') => {
     soundEngine.playClick();
@@ -388,6 +395,7 @@ export function App() {
           activeDriveZone={activeDriveZone}
           onDriveZoneEnter={setActiveDriveZone}
           onAutopilotArrive={() => setAutopilotTarget(null)}
+          onOpenSplineLab={() => setSplineLabOpen(true)}
           resetPropsSignal={resetPropsSignal}
           robotGait={robotGait}
           onCycleRobotGait={cycleRobotGait}
@@ -839,29 +847,48 @@ export function App() {
             }}
           >
             <motion.div
-              className="chapter-panel realm-hud"
+              className={`chapter-panel realm-hud drive-hud-compact ${driveFreeRoam ? 'is-freeroam' : ''}`}
               initial={{ opacity: 0, y: 32 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 'some' }}
               transition={{ duration: 0.78, ease: GRAND_EASE }}
             >
-              <span className="editorial-kicker">REALM 05 // BRUNO-STYLE SANDBOX · WASD TO DRIVE</span>
-              <h2 className="editorial-h2">
-                <FluidKineticText text="Drive the" as="span" radius={110} strength={0.95} />{' '}
-                <FluidKineticText
-                  text="Arsenal Arena"
-                  as="span"
-                  className="gold-italic"
-                  radius={110}
-                  strength={0.95}
-                />
-              </h2>
-              <p className="editorial-body">
-                Drive with <strong>W / A / S / D</strong> or the pad below — smash the brick wall,
-                bowl a strike, launch off the ramp, or park in a fenced beacon to unlock tools.
-              </p>
+              <div className="drive-hud-head">
+                <span className="editorial-kicker">REALM 05 // OPEN SANDBOX · 36×32M</span>
+                <button
+                  type="button"
+                  className={`editorial-chip hoverable ${driveFreeRoam ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setDriveFreeRoam((v) => !v);
+                  }}
+                >
+                  {driveFreeRoam ? 'Show Controls' : 'Free Roam'}
+                </button>
+              </div>
+              {!driveFreeRoam && (
+                <>
+                  <h2 className="editorial-h2">
+                    <FluidKineticText text="Drive the" as="span" radius={110} strength={0.95} />{' '}
+                    <FluidKineticText
+                      text="Cyber World"
+                      as="span"
+                      className="gold-italic"
+                      radius={110}
+                      strength={0.95}
+                    />
+                  </h2>
+                  <p className="editorial-body">
+                    Cruise anywhere with <strong>W / A / S / D</strong>, <strong>Shift</strong>{' '}
+                    turbo boost &amp; <strong>Space</strong> hop — hit stunt ramps, dribble the
+                    cyber sphere, bowl a strike, or drive onto a beacon zone.
+                  </p>
+                </>
+              )}
 
             {/* Drive Controls + Autopilot Zone Selector */}
+            {!driveFreeRoam && (
+              <>
             <div className="drive-hud-row">
               <div className="drive-dpad" role="group" aria-label="3D Car Drive Controls">
                 <button
@@ -946,7 +973,7 @@ export function App() {
                     setResetPropsSignal((s) => s + 1);
                   }}
                 >
-                  <RotateCcw size={11} /> Reset Bricks &amp; Pins
+                  <RotateCcw size={11} /> Reset Playground
                 </button>
               </div>
             </div>
@@ -1022,6 +1049,8 @@ export function App() {
                 <span>Interactive 3D Glass Lab (Spline)</span>
               </button>
             </div>
+              </>
+            )}
             </motion.div>
           </div>
         </section>

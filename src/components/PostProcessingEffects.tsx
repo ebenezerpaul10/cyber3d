@@ -118,16 +118,19 @@ export const PostProcessingEffects: React.FC<{
 
   useFrame(({ clock }, delta) => {
     const p = scrollRef.current;
-    const dp = Math.abs(p - prevScrollRef.current) / Math.max(delta, 0.008);
+    const deltaP = Math.abs(p - prevScrollRef.current);
+    const dp = deltaP > 0.04 ? deltaP / Math.max(delta, 0.016) : 0;
     prevScrollRef.current = p;
 
     const frac = Math.max(0, p) - Math.floor(Math.max(0, p));
-    const portalMid = Math.pow(Math.sin(frac * Math.PI), 1.45);
-    const velocityWarp = THREE.MathUtils.clamp(dp * 0.22, 0, 0.75);
-    const targetWarp = THREE.MathUtils.clamp(portalMid * 0.85 + velocityWarp * 0.55, 0, 1.15);
+    const edgeDist = Math.min(frac, 1 - frac);
+    const portalT = THREE.MathUtils.clamp((edgeDist - 0.07) / 0.43, 0, 1);
+    const portalMid = Math.pow(Math.sin(portalT * Math.PI * 0.5), 1.45);
+    const velocityWarp = THREE.MathUtils.clamp(Math.max(0, dp - 0.35) * 0.2, 0, 0.72);
+    const targetWarp = THREE.MathUtils.clamp(portalMid * 0.85 + velocityWarp * 0.55, 0, 1.1);
 
-    smoothWarpRef.current = THREE.MathUtils.lerp(smoothWarpRef.current, targetWarp, 0.12);
-    const w = smoothWarpRef.current;
+    smoothWarpRef.current = THREE.MathUtils.lerp(smoothWarpRef.current, targetWarp, 0.14);
+    const w = smoothWarpRef.current < 0.008 ? 0 : smoothWarpRef.current;
 
     transitionPass.uniforms.uBlur.value = w;
     transitionPass.uniforms.uChromatic.value = w;

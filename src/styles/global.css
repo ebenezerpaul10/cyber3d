@@ -1477,6 +1477,68 @@ html[data-theme='light'] .rail-pip:hover .rail-index {
 }
 
 /* === BRUNO SIMON CYBER DRIVE HUD & BEACON TAGS === */
+.drive-hud-compact {
+  max-width: 432px;
+  padding: 1.05rem 1.3rem;
+}
+
+.drive-hud-compact.is-freeroam {
+  max-width: 340px;
+  padding: 0.72rem 1rem;
+}
+
+.drive-hud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.32rem;
+}
+
+.drive-hud-head .editorial-kicker {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+.drive-hud-head button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.drive-hud-compact .editorial-title {
+  font-size: clamp(1.65rem, 2.5vw, 2.2rem);
+  margin-bottom: 0.38rem;
+}
+
+.drive-hud-compact .editorial-lead {
+  font-size: 0.86rem;
+  line-height: 1.48;
+  margin-bottom: 0.3rem;
+}
+
+.drive-hud-compact .drive-hud-row {
+  margin: 0.55rem 0 0.65rem;
+  gap: 0.75rem;
+}
+
+.drive-hud-compact .drive-zone-pills {
+  gap: 0.32rem;
+}
+
+.drive-hud-compact .drive-zone-pills button {
+  padding: 0.28rem 0.54rem;
+  font-size: 10px;
+}
+
+.drive-hud-compact .drive-zone-card {
+  padding: 0.72rem 0.9rem;
+}
+
+.drive-hud-compact .drive-zone-card h3,
+.drive-hud-compact .drive-zone-card p {
+  margin-bottom: 0.42rem;
+}
+
 .drive-hud-row {
   display: flex;
   align-items: center;
