@@ -169,9 +169,22 @@ class SoundEngine {
     }
   }
 
+  private playCurrentBar: (() => void) | null = null;
+
   public resumeIfUnlocked() {
-    if (this.ctx && this.ctx.state === 'suspended' && this.jazzEnabled) {
-      this.ctx.resume().catch(() => {});
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (!this.jazzEnabled) {
+      this.startJazz();
+      return;
+    }
+    if (ctx.state === 'suspended') {
+      ctx
+        .resume()
+        .then(() => {
+          this.playCurrentBar?.();
+        })
+        .catch(() => {});
     }
   }
 
@@ -216,12 +229,14 @@ class SoundEngine {
       });
     };
 
+    this.playCurrentBar = playBar;
     playBar();
     this.jazzTimer = window.setInterval(playBar, 2400);
   }
 
   public stopJazz() {
     this.jazzEnabled = false;
+    this.playCurrentBar = null;
     if (this.jazzTimer !== null) {
       clearInterval(this.jazzTimer);
       this.jazzTimer = null;

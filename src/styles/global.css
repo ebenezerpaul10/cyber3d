@@ -9,24 +9,8 @@
   --gold-light: #dec89f;
   --gold-dark: #936a28;
   --status-ok: #4ade80;
-}
 
-/* Light Mode — Warm Paper & Ink (Luxury Editorial Spec) */
-html[data-theme='light'] {
-  --bg: #f7f4ed;
-  --bg-deep: #eee9de;
-  --bg-elevated: rgba(247, 244, 237, 0.82);
-  --bg-solid: #f7f4ed;
-  --text: #171310;
-  --text-muted: #716b63;
-  --border: rgba(40, 30, 20, 0.12);
-  --shadow-editorial: 0 30px 80px rgba(24, 19, 17, 0.12);
-  --shadow-hover: 0 35px 80px rgba(24, 19, 17, 0.16), 0 8px 30px rgba(0, 0, 0, 0.05);
-  --inner-highlight: 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-/* Dark Mode — Warm Obsidian & Chocolate */
-html[data-theme='dark'] {
+  /* Obsidian & Warm Charcoal Surface Spec */
   --bg: #120e0c;
   --bg-deep: #1b1512;
   --bg-elevated: rgba(24, 19, 16, 0.76);
@@ -111,7 +95,7 @@ body {
     radial-gradient(60rem 34rem at 88% 85%, rgba(var(--gold-rgb), 0.07), transparent 65%);
 }
 
-/* Custom Cursor */
+/* Custom Architectural Precision Reticle Cursor */
 .custom-cursor-layer {
   position: fixed;
   inset: 0;
@@ -125,64 +109,110 @@ body {
   opacity: 1;
 }
 
-.cursor-fluid-drop {
+.cursor-reticle {
   position: fixed;
+  top: -11px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  transition:
+    width 0.24s var(--ease-grand),
+    height 0.24s var(--ease-grand),
+    top 0.24s var(--ease-grand),
+    left 0.24s var(--ease-grand),
+    opacity 0.2s ease;
+  will-change: transform;
+}
+
+.cursor-reticle .reticle-corner {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-color: rgba(var(--gold-rgb), 0.78);
+  border-style: solid;
+  border-width: 0;
+  transition: border-color 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.cursor-reticle .rc-tl {
   top: 0;
   left: 0;
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(var(--gold-rgb), 0.72), transparent 72%);
-  filter: blur(1px);
-  will-change: transform;
+  border-top-width: 1.25px;
+  border-left-width: 1.25px;
 }
 
-.cursor-ring {
-  position: fixed;
-  top: -15px;
-  left: -15px;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  border: 1.4px solid rgba(var(--gold-rgb), 0.8);
-  transition: width 0.28s var(--ease-grand), height 0.28s var(--ease-grand),
-    top 0.28s var(--ease-grand), left 0.28s var(--ease-grand),
-    background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-  will-change: transform;
+.cursor-reticle .rc-tr {
+  top: 0;
+  right: 0;
+  border-top-width: 1.25px;
+  border-right-width: 1.25px;
 }
 
-.cursor-ring.is-hovered {
-  top: -22px;
-  left: -22px;
-  width: 44px;
-  height: 44px;
-  background-color: rgba(var(--gold-rgb), 0.14);
+.cursor-reticle .rc-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 1.25px;
+  border-left-width: 1.25px;
 }
 
-.cursor-ring.is-text-lens {
-  top: -28px;
-  left: -28px;
-  width: 56px;
-  height: 56px;
-  border-color: rgba(222, 200, 159, 0.9);
-  background: radial-gradient(circle, rgba(var(--gold-rgb), 0.2), rgba(var(--gold-rgb), 0.04));
-  box-shadow: 0 0 28px rgba(var(--gold-rgb), 0.28);
+.cursor-reticle .rc-br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 1.25px;
+  border-right-width: 1.25px;
 }
 
-.cursor-dot {
+.cursor-reticle.is-hovered {
+  top: -16px;
+  left: -16px;
+  width: 32px;
+  height: 32px;
+}
+
+.cursor-reticle.is-hovered .reticle-corner {
+  width: 8px;
+  height: 8px;
+  border-color: var(--gold-light);
+}
+
+.cursor-reticle.is-text-focus {
+  top: -13px;
+  left: -5px;
+  width: 10px;
+  height: 26px;
+}
+
+.cursor-reticle.is-text-focus .reticle-corner {
+  width: 4px;
+  height: 4px;
+  border-color: rgba(244, 239, 232, 0.85);
+}
+
+.cursor-reticle.is-pressed {
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+}
+
+.cursor-diamond {
   position: fixed;
   top: -2.5px;
   left: -2.5px;
   width: 5px;
   height: 5px;
-  border-radius: 999px;
-  background-color: var(--gold);
-  transition: transform 0.12s ease, background-color 0.2s ease;
+  background-color: var(--gold-light);
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  transition: transform 0.1s ease, background-color 0.2s ease;
   will-change: transform;
 }
 
-.cursor-dot.is-text-lens {
-  background-color: var(--gold-light);
+.cursor-diamond.is-hovered {
+  background-color: #ffffff;
+}
+
+.cursor-diamond.is-text-focus {
+  background-color: var(--gold);
 }
 
 /* 3D Backdrop Canvas */
