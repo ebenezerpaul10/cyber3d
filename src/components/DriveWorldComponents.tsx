@@ -231,6 +231,7 @@ export const DefenseVaultChapter3D: React.FC<{
   const linkMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
   const radarRingMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
   const floorShaderRef = useRef<THREE.ShaderMaterial>(null);
+  const sparkleMatRef = useRef<THREE.ShaderMaterial>(null);
   const showLabelsRef = useRef(false);
   const [showLabels, setShowLabels] = React.useState(false);
 
@@ -248,6 +249,45 @@ export const DefenseVaultChapter3D: React.FC<{
     }),
     []
   );
+
+  // Random shelf sparkle points across all 15 glass blade surfaces (5 towers x 3 shelves)
+  const shelfSparkleGeo = useMemo(() => {
+    const perShelf = 14;
+    const total = VAULT_NODES.length * 3 * perShelf;
+    const pos = new Float32Array(total * 3);
+    const seed = new Float32Array(total);
+    const col = new Float32Array(total * 3);
+    let pIdx = 0;
+    let sIdx = 0;
+    const shelfHeights = [0.68, 1.18, 1.68];
+
+    VAULT_NODES.forEach((node) => {
+      const c = new THREE.Color(node.color);
+      const cosR = Math.cos(node.rotY);
+      const sinR = Math.sin(node.rotY);
+      shelfHeights.forEach((sy) => {
+        for (let k = 0; k < perShelf; k++) {
+          const lx = (Math.random() - 0.5) * 0.84;
+          const lz = (Math.random() - 0.5) * 0.54;
+          const ly = sy + (Math.random() - 0.5) * 0.09 + 0.03;
+          pos[pIdx++] = node.x + lx * cosR + lz * sinR;
+          pos[pIdx++] = ly;
+          pos[pIdx++] = node.z - lx * sinR + lz * cosR;
+          col[sIdx * 3] = c.r;
+          col[sIdx * 3 + 1] = c.g;
+          col[sIdx * 3 + 2] = c.b;
+          seed[sIdx] = Math.random() * 12.0;
+          sIdx++;
+        }
+      });
+    });
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    return g;
+  }, []);
 
   // Conduits linking each Blade Tower -> Central Vault Core
   const conduitGeos = useMemo(() => {
@@ -308,6 +348,10 @@ export const DefenseVaultChapter3D: React.FC<{
         0.08
       );
       floorShaderRef.current.uniforms.uAccent.value.lerp(new THREE.Color(activeNode.color), 0.08);
+    }
+
+    if (sparkleMatRef.current) {
+      sparkleMatRef.current.uniforms.uTime.value = t;
     }
 
     if (astrolabeGroupRef.current) {
@@ -384,7 +428,7 @@ export const DefenseVaultChapter3D: React.FC<{
       <pointLight position={[-4, 5, 4]} intensity={2.6} color={GOLD_LIGHT} distance={22} />
       <pointLight position={[4, 4, -5]} intensity={2.2} color={CYBER_ACCENT} distance={22} />
 
-      {/* Boundaryless Orbital Sonar Field — melts invisibly into surrounding cosmic void */}
+      {/* Randomized Multi-Origin Water Ripple Field — melts invisibly into cosmic void */}
       <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[46, 46]} />
         <shaderMaterial
@@ -406,23 +450,96 @@ export const DefenseVaultChapter3D: React.FC<{
             uniform vec2 uPulseOrigin;
             uniform vec3 uAccent;
             varying vec3 vWorldPos;
+
+            float hash12(vec2 p) {
+              vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+              p3 += dot(p3, p3.yzx + 33.33);
+              return fract((p3.x + p3.y) * p3.z);
+            }
+
+            float waterRipple(vec2 coord, float idx, float time) {
+              float speed = 0.21 + idx * 0.032;
+              float phaseRaw = time * speed + idx * 0.173;
+              float cycle = floor(phaseRaw);
+              float age = fract(phaseRaw);
+              vec2 origin = vec2(
+                (hash12(vec2(cycle, idx * 7.3)) - 0.5) * 9.5 + 1.8,
+                (hash12(vec2(idx * 5.1, cycle)) - 0.5) * 7.0 - 0.8
+              );
+              float d = length(coord - origin);
+              float ringR = age * 4.6;
+              float crest1 = exp(-pow((d - ringR) * 4.4, 2.0));
+              float crest2 = exp(-pow((d - max(0.0, ringR - 0.48)) * 5.2, 2.0)) * 0.62;
+              float env = sin(age * 3.14159265) * smoothstep(5.0, 0.2, d);
+              return (crest1 + crest2) * env;
+            }
+
             void main() {
               vec2 coord = vWorldPos.xz;
-              float rad = length(coord - vec2(1.4, -0.6));
+              float rad = length(coord - vec2(1.8, -0.8));
               float edgeFade = smoothstep(14.5, 2.5, rad);
 
-              float ringLine = smoothstep(0.035, 0.0, abs(fract(rad * 0.45) - 0.5));
-              float sonarDist = length(coord - uPulseOrigin);
-              float pulse = smoothstep(0.28, 0.0, abs(mod(sonarDist - uTime * 2.1, 6.5) - 1.0)) * exp(-sonarDist * 0.2);
+              float ringLine = smoothstep(0.035, 0.0, abs(fract(rad * 0.42) - 0.5));
+              float randRipples = 0.0;
+              for (int k = 0; k < 6; k++) {
+                randRipples += waterRipple(coord, float(k), uTime);
+              }
+
+              float activeD = length(coord - uPulseOrigin);
+              float activeWave = exp(-pow((activeD - mod(uTime * 1.45, 3.8)) * 3.8, 2.0)) * exp(-activeD * 0.32);
 
               vec3 gold = vec3(0.76, 0.58, 0.28);
-              vec3 col = gold * ringLine * 0.14 + uAccent * (pulse * 0.34 + ringLine * pulse * 0.45);
-              float alpha = (ringLine * 0.12 + pulse * 0.32) * edgeFade;
-              gl_FragColor = vec4(col, alpha);
+              vec3 cyan = vec3(0.22, 0.74, 0.97);
+              vec3 rippleCol = mix(gold, cyan, 0.42 + 0.38 * sin(uTime * 0.5 + rad * 0.4));
+
+              vec3 col = gold * ringLine * 0.11 + rippleCol * randRipples * 0.34 + uAccent * (activeWave * 0.42 + ringLine * randRipples * 0.35);
+              float alpha = (ringLine * 0.1 + randRipples * 0.34 + activeWave * 0.28) * edgeFade;
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
             }
           `}
         />
       </mesh>
+
+      {/* Organic Twinkling Micro-Sparkles across All 5 Glass Shelf Towers */}
+      <points geometry={shelfSparkleGeo}>
+        <shaderMaterial
+          ref={sparkleMatRef}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          uniforms={{ uTime: { value: 0 } }}
+          vertexShader={`
+            uniform float uTime;
+            attribute vec3 aColor;
+            attribute float aSeed;
+            varying vec3 vColor;
+            varying float vTwinkle;
+            void main() {
+              vColor = aColor;
+              float wave = sin(uTime * (2.6 + fract(aSeed) * 2.2) + aSeed * 6.283);
+              vTwinkle = pow(max(0.0, 0.5 + 0.5 * wave), 5.0);
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              gl_Position = projectionMatrix * mv;
+              gl_PointSize = clamp((20.0 + vTwinkle * 26.0) / -mv.z, 1.4, 7.5);
+            }
+          `}
+          fragmentShader={`
+            varying vec3 vColor;
+            varying float vTwinkle;
+            void main() {
+              vec2 uv = gl_PointCoord - 0.5;
+              float d = length(uv);
+              if (d > 0.5) discard;
+              float star = smoothstep(0.45, 0.02, abs(uv.x)) * smoothstep(0.12, 0.0, abs(uv.y))
+                         + smoothstep(0.45, 0.02, abs(uv.y)) * smoothstep(0.12, 0.0, abs(uv.x));
+              float core = smoothstep(0.38, 0.04, d);
+              float glow = (core * 0.55 + star * 0.95) * vTwinkle;
+              vec3 tint = mix(vColor, vec3(1.0, 0.96, 0.86), vTwinkle * 0.55);
+              gl_FragColor = vec4(tint * 1.4, glow);
+            }
+          `}
+        />
+      </points>
 
       {/* Weightless Floating Astrolabe Plinth */}
       <mesh position={[0, 0.04, -0.35]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -613,10 +730,55 @@ export const DefenseVaultChapter3D: React.FC<{
                 />
               </mesh>
 
+              {/* Full-Tower Volumetric Selection Glow Column (only active on selected shelf tower) */}
+              {isCurrent && (
+                <mesh position={[0, 1.38, 0]}>
+                  <cylinderGeometry args={[0.76, 0.92, 2.52, 36, 1, true]} />
+                  <shaderMaterial
+                    transparent
+                    depthWrite={false}
+                    side={THREE.DoubleSide}
+                    blending={THREE.AdditiveBlending}
+                    uniforms={{ uColor: { value: new THREE.Color(node.color) } }}
+                    vertexShader={`
+                      varying vec2 vUv;
+                      varying vec3 vNormal;
+                      varying vec3 vView;
+                      void main() {
+                        vUv = uv;
+                        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                        vView = -mv.xyz;
+                        vNormal = normalize(normalMatrix * normal);
+                        gl_Position = projectionMatrix * mv;
+                      }
+                    `}
+                    fragmentShader={`
+                      uniform vec3 uColor;
+                      varying vec2 vUv;
+                      varying vec3 vNormal;
+                      varying vec3 vView;
+                      void main() {
+                        float vFade = sin(vUv.y * 3.14159265);
+                        vFade = pow(max(0.0, vFade), 1.45);
+                        float edge = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 1.7);
+                        float core = 0.14 + edge * 0.58;
+                        gl_FragColor = vec4(uColor * 1.25, vFade * core * 0.42);
+                      }
+                    `}
+                  />
+                </mesh>
+              )}
+
               {/* Floating Brushed-Titanium Foundation Ring */}
               <mesh position={[0, 0.2, 0]}>
                 <cylinderGeometry args={[0.52, 0.58, 0.08, 6]} />
-                <meshStandardMaterial color="#181310" metalness={0.82} roughness={0.25} />
+                <meshStandardMaterial
+                  color="#181310"
+                  emissive={node.color}
+                  emissiveIntensity={isCurrent ? 0.55 : 0.04}
+                  metalness={0.82}
+                  roughness={0.25}
+                />
               </mesh>
 
               {/* 4 Slender Architectural Corner Struts */}
@@ -628,7 +790,13 @@ export const DefenseVaultChapter3D: React.FC<{
               ].map(([sx, sz], si) => (
                 <mesh key={si} position={[sx, 1.18, sz]}>
                   <cylinderGeometry args={[0.012, 0.012, 1.88, 8]} />
-                  <meshStandardMaterial color="#3c322b" metalness={0.88} roughness={0.2} />
+                  <meshStandardMaterial
+                    color={isCurrent ? node.color : '#3c322b'}
+                    emissive={node.color}
+                    emissiveIntensity={isCurrent ? 0.85 : 0.05}
+                    metalness={0.88}
+                    roughness={0.2}
+                  />
                 </mesh>
               ))}
 
@@ -638,18 +806,34 @@ export const DefenseVaultChapter3D: React.FC<{
                   <mesh>
                     <boxGeometry args={[0.82, 0.045, 0.52]} />
                     <meshPhysicalMaterial
-                      color="#161210"
-                      metalness={0.45}
+                      color={isCurrent ? '#1d1917' : '#14100e'}
+                      emissive={node.color}
+                      emissiveIntensity={isCurrent ? 0.58 : 0.05}
+                      metalness={0.42}
                       roughness={0.12}
                       clearcoat={1}
                       transparent
-                      opacity={0.78}
+                      opacity={isCurrent ? 0.88 : 0.72}
                     />
                   </mesh>
+                  {/* Luminous Shelf Edge Trim */}
                   <mesh position={[0, 0.025, 0.265]}>
-                    <boxGeometry args={[0.64, 0.012, 0.01]} />
-                    <meshBasicMaterial color={bi === 1 || isCurrent ? node.color : GOLD_LIGHT} />
+                    <boxGeometry args={[0.8, 0.014, 0.012]} />
+                    <meshBasicMaterial color={isCurrent ? '#ffffff' : bi === 1 ? node.color : GOLD_LIGHT} />
                   </mesh>
+                  {isCurrent && (
+                    <mesh position={[0, -0.026, 0]}>
+                      <planeGeometry args={[0.92, 0.62]} />
+                      <meshBasicMaterial
+                        color={node.color}
+                        transparent
+                        opacity={0.16}
+                        blending={THREE.AdditiveBlending}
+                        depthWrite={false}
+                        side={THREE.DoubleSide}
+                      />
+                    </mesh>
+                  )}
                 </group>
               ))}
 
@@ -665,7 +849,7 @@ export const DefenseVaultChapter3D: React.FC<{
                   color={node.color}
                   wireframe
                   transparent
-                  opacity={isCurrent ? 0.68 : 0.28}
+                  opacity={isCurrent ? 0.92 : 0.28}
                 />
               </mesh>
 

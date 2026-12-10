@@ -61,28 +61,28 @@ export const PROFILE = {
   focusAreas: [
     {
       code: '01',
-      title: 'SOC / Blue Team & Threat Monitoring',
-      desc: 'Log correlation, alert triage, Sysmon telemetry, Sigma detections, and incident escalation workflows.',
+      title: 'SOC & Threat Monitoring',
+      desc: 'SIEM alert triage, Sysmon telemetry & Sigma detection.',
     },
     {
       code: '02',
       title: 'Network & Wi-Fi Security',
-      desc: 'Packet inspection, protocol analysis, firewall policy tuning, and wireless/LAN attack surface auditing.',
+      desc: 'Packet forensics, firewall tuning & wireless auditing.',
     },
     {
       code: '03',
-      title: 'Vulnerability Assessment & Pentesting',
-      desc: 'Active enumeration, service fingerprinting, misconfiguration discovery, and structured remediation reporting.',
+      title: 'VAPT & Enumeration',
+      desc: 'Service fingerprinting, exposure checks & remediation.',
     },
     {
       code: '04',
-      title: 'DFIR & Malware Analysis',
-      desc: 'Memory & PCAP artifact extraction, process tree investigation, IOC enrichment, and timeline reconstruction.',
+      title: 'DFIR & Memory Forensics',
+      desc: 'PCAP extraction, Volatility triage & IOC timelines.',
     },
     {
       code: '05',
-      title: 'Application Security (AppSec)',
-      desc: 'OWASP Top-10 traffic interception, auth/session testing, input validation checks, and secure coding hygiene.',
+      title: 'Application Security',
+      desc: 'OWASP Top-10 interception, auth & session testing.',
     },
   ],
 };

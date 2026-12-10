@@ -31,15 +31,18 @@ export const FluidKineticText: React.FC<FluidKineticTextProps> = ({
     active: false,
   });
   const currentWeightsRef = useRef<number[]>([]);
+  const currentGlowsRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
   const reducedMotionRef = useRef(false);
 
   const nonSpaceCount = text.replace(/ /g, '').length;
+  const isGoldBase = className.includes('gold-italic');
 
   useEffect(() => {
     reducedMotionRef.current =
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     currentWeightsRef.current = new Array(nonSpaceCount).fill(0);
+    currentGlowsRef.current = new Array(nonSpaceCount).fill(0);
     charRefs.current.length = nonSpaceCount;
   }, [nonSpaceCount]);
 
@@ -61,27 +64,53 @@ export const FluidKineticText: React.FC<FluidKineticTextProps> = ({
           const dist = Math.hypot(x - cx, y - cy);
           if (dist < radius) {
             const norm = 1 - dist / radius;
-            // Smooth Gaussian-like bell falloff
-            target = norm * norm * (3 - 2 * norm);
+            // Smooth quintic falloff for zero-edge radiance
+            target = norm * norm * norm * (norm * (norm * 6 - 15) + 10);
           }
         }
 
-        const prev = currentWeightsRef.current[idx] ?? 0;
-        const next = prev + (target - prev) * 0.16;
-        currentWeightsRef.current[idx] = Math.abs(next) < 0.002 ? 0 : next;
+        const prevDisp = currentWeightsRef.current[idx] ?? 0;
+        const nextDisp = prevDisp + (target - prevDisp) * 0.15;
+        currentWeightsRef.current[idx] = Math.abs(nextDisp) < 0.0015 ? 0 : nextDisp;
 
-        if (Math.abs(next - prev) > 0.001 || next > 0.002) {
+        // Independent slower velvet lerp for glow bloom & decay
+        const prevGlow = currentGlowsRef.current[idx] ?? 0;
+        const glowEase = target > prevGlow ? 0.12 : 0.075;
+        const nextGlow = prevGlow + (target - prevGlow) * glowEase;
+        currentGlowsRef.current[idx] = nextGlow < 0.0015 ? 0 : nextGlow;
+
+        if (
+          Math.abs(nextDisp - prevDisp) > 0.0008 ||
+          Math.abs(nextGlow - prevGlow) > 0.0008 ||
+          nextDisp > 0.0015 ||
+          nextGlow > 0.0015
+        ) {
           anyMoving = true;
         }
 
-        const lift = -next * 7.5 * strength;
-        const scale = 1 + next * 0.11 * strength;
-        const tilt = next * -3.5 * strength;
+        const lift = -nextDisp * 7.2 * strength;
+        const scale = 1 + nextDisp * 0.105 * strength;
+        const tilt = nextDisp * -3.2 * strength;
 
         el.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)}) skewX(${tilt.toFixed(2)}deg)`;
-        if (next > 0.08) {
-          el.style.color = `color-mix(in srgb, currentColor ${Math.round((1 - next * 0.85) * 100)}%, #dec89f)`;
-          el.style.textShadow = `0 6px 22px rgba(185, 138, 61, ${(next * 0.45).toFixed(2)})`;
+
+        if (nextGlow > 0.0015) {
+          const g = Math.min(1, nextGlow);
+          if (isGoldBase) {
+            const r = Math.round(222 + (255 - 222) * g);
+            const gr = Math.round(200 + (244 - 200) * g);
+            const b = Math.round(159 + (222 - 159) * g);
+            el.style.color = `rgb(${r}, ${gr}, ${b})`;
+          } else {
+            const r = Math.round(244 + (255 - 244) * g);
+            const gr = Math.round(239 + (226 - 239) * g);
+            const b = Math.round(232 + (176 - 232) * g);
+            el.style.color = `rgb(${r}, ${gr}, ${b})`;
+          }
+          const a1 = (g * 0.55).toFixed(3);
+          const a2 = (g * 0.42).toFixed(3);
+          const a3 = (g * 0.34).toFixed(3);
+          el.style.textShadow = `0 0 ${(6 + g * 10).toFixed(1)}px rgba(255, 234, 184, ${a1}), 0 0 ${(14 + g * 18).toFixed(1)}px rgba(222, 200, 159, ${a2}), 0 4px ${(22 + g * 20).toFixed(1)}px rgba(185, 138, 61, ${a3})`;
         } else {
           el.style.color = '';
           el.style.textShadow = '';

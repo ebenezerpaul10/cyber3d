@@ -431,13 +431,6 @@ export function App() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, ease: GRAND_EASE }}
             >
-              <div className="hero-status-bar">
-                <span className="status-beacon" aria-hidden="true" />
-                <span className="editorial-kicker">
-                  REALM 01 // THE SANCTUARY · OPEN TO INTERNSHIPS &amp; SOC ROLES
-                </span>
-              </div>
-
               <h1 className="display-serif hero-fluid-heading">
                 <FluidKineticText text="Ebenezer" as="span" radius={140} strength={1.1} enableSound />
                 <br />
@@ -454,7 +447,7 @@ export function App() {
               <p className="editorial-lead">
                 Cybersecurity student at <strong>{PROFILE.education.institution}</strong> &amp;
                 aspiring <strong>Security Analyst</strong>. Drift across a levitating SOC citadel, a
-                3D Solar System, GLSL resonance labs, a drivable expanse, and an endless horizon.
+                3D Solar System, GLSL resonance labs, a defense vault, and an endless horizon.
               </p>
 
               <div className="hero-telemetry-pills">
@@ -488,7 +481,7 @@ export function App() {
           </div>
         </section>
 
-        {/* ACT II: 02 CYBER LAND (KEPT SAFE + INTERACTIVE ROOM CAMERA FLY-TO) */}
+        {/* ACT II: 02 CYBER LAND */}
         <section id="cyber-land" className="chapter">
           <div
             className="realm-portal-wrap"
@@ -503,7 +496,7 @@ export function App() {
               viewport={{ once: true, amount: 'some' }}
               transition={{ duration: 0.78, ease: GRAND_EASE }}
             >
-            <span className="editorial-kicker">REALM 02 // FLOATING SOC CITADEL</span>
+            <span className="editorial-kicker">REALM 02 // KALI LINUX WORKSTATION</span>
             <h2 className="editorial-h2">
               <FluidKineticText text="Command Desk &" as="span" radius={110} strength={0.95} />{' '}
               <FluidKineticText
@@ -519,18 +512,17 @@ export function App() {
               <strong>
                 {PROFILE.location.neighborhood}, {PROFILE.location.city}
               </strong>
-              . Click any 3D workstation node or select a module below to inspect.
+              . Click the cmatrix display, PC tower, server rack, or telemetry bus to inspect.
             </p>
 
             {/* Camera Fly-To Station Controls */}
             <div className="editorial-filter-row">
               {(
                 [
-                  ['desk', 'Kali Workstation'],
-                  ['radar', 'SIEM Radar'],
+                  ['desk', 'Kali Monitor'],
+                  ['cpu', 'Workstation PC'],
                   ['server', 'Lab Server'],
-                  ['dish', 'Packet Dish'],
-                  ['logs', 'Telemetry Logs'],
+                  ['logs', 'Telemetry Bus'],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -594,13 +586,13 @@ export function App() {
         {/* ACT III: 03 SOLAR SYSTEM & GALAXY */}
         <section id="galaxy" className="chapter">
           <div
-            className="realm-portal-wrap"
+            className="realm-portal-wrap galaxy-portal-wrap"
             ref={(el) => {
               realmHudRefs.current[2] = el;
             }}
           >
             <motion.div
-              className="chapter-panel realm-hud"
+              className="chapter-panel realm-hud galaxy-hud"
               initial={{ opacity: 0, y: 32 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 'some' }}
@@ -618,8 +610,8 @@ export function App() {
                 />
               </h2>
               <p className="editorial-body">
-                Each planet in orbit represents a core pillar of my security craft. Select a domain
-                to illuminate its trajectory.
+                Core cybersecurity pillars orbiting the astral field. Select any domain or planet to
+                highlight its path.
               </p>
 
               <ol className="editorial-hairline-list">

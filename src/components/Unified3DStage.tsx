@@ -11,7 +11,7 @@ import {
 } from './DriveWorldComponents';
 import { PostProcessingEffects } from './PostProcessingEffects';
 
-export type CyberFocusKey = 'desk' | 'radar' | 'server' | 'dish' | 'logs' | null;
+export type CyberFocusKey = 'desk' | 'cpu' | 'server' | 'logs' | null;
 
 interface Unified3DStageProps {
   cyberFocusKey: CyberFocusKey;
@@ -34,11 +34,10 @@ const CYBER_CAMERA_TARGETS: Record<
   Exclude<CyberFocusKey, null>,
   { pos: [number, number, number]; look: [number, number, number] }
 > = {
-  desk: { pos: [-0.9, 2.05, 3.3], look: [-0.15, 0.9, -0.25] },
-  radar: { pos: [2.85, 1.85, 2.55], look: [0.85, 0.85, -0.15] },
-  server: { pos: [-3.35, 1.95, 2.15], look: [-1.75, 0.45, -0.55] },
-  dish: { pos: [3.4, 2.0, 1.95], look: [1.8, 0.45, -0.65] },
-  logs: { pos: [-2.45, 2.1, 2.55], look: [-1.15, 1.15, -0.15] },
+  desk: { pos: [-0.6, 1.95, 3.0], look: [-0.1, 0.92, -0.22] },
+  cpu: { pos: [2.7, 1.85, 2.4], look: [0.92, 0.88, -0.08] },
+  server: { pos: [-3.4, 1.95, 2.15], look: [-1.82, 0.55, -0.58] },
+  logs: { pos: [-2.15, 2.05, 2.65], look: [-0.95, 0.92, -0.25] },
 };
 
 function useGlobalPointer() {
@@ -477,150 +476,133 @@ const PortraitChapter3D: React.FC<{
   );
 };
 
-// === ACT II: CYBER LAND (KEPT SAFE + EVELYN HSIAO my-3d-resume CLICK-TO-FLY PINS) ===
-function useTerminalScreenTexture() {
-  const { canvas, texture } = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 320;
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return { canvas: c, texture: t };
-  }, []);
+// === ACT II: CYBER LAND — PROFESSIONAL KALI LINUX WORKSTATION & FIBER TOPOLOGY ===
+function drawKaliDragon(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
 
-  useFrame(({ clock }) => {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const t = clock.getElapsedTime();
+  // Subtle dark optical backing so the white Kali dragon reads cleanly over matrix columns
+  const mask = ctx.createRadialGradient(0, 0, 12, 0, 0, 96);
+  mask.addColorStop(0, 'rgba(3, 6, 5, 0.88)');
+  mask.addColorStop(0.62, 'rgba(3, 6, 5, 0.58)');
+  mask.addColorStop(1, 'rgba(3, 6, 5, 0)');
+  ctx.fillStyle = mask;
+  ctx.beginPath();
+  ctx.arc(0, 0, 96, 0, Math.PI * 2);
+  ctx.fill();
 
-    ctx.fillStyle = '#0e0b09';
-    ctx.fillRect(0, 0, 512, 320);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(255, 255, 255, 0.55)';
+  ctx.shadowBlur = 14;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
-    ctx.fillStyle = '#1b1511';
-    ctx.fillRect(8, 8, 496, 22);
-    ctx.fillStyle = GOLD_LIGHT;
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText('HYPRLAND // KALI-OS', 16, 23);
-    ctx.fillStyle = '#a89f94';
-    ctx.fillText('WS:[1][2][3]', 220, 23);
-    ctx.fillStyle = '#4ade80';
-    ctx.fillText('ETH0: UP', 430, 23);
+  // Stylized Kali Dragon S-curve spine, swept wings, horned head & sweeping tail
+  ctx.beginPath();
+  ctx.moveTo(-4, -52);
+  ctx.bezierCurveTo(18, -56, 36, -42, 32, -22);
+  ctx.bezierCurveTo(28, -8, 12, -2, 8, 8);
+  ctx.bezierCurveTo(4, 20, 26, 28, 48, 44);
+  ctx.bezierCurveTo(22, 36, 4, 28, -4, 16);
+  ctx.bezierCurveTo(-10, 8, -4, -4, 8, -14);
+  ctx.bezierCurveTo(18, -24, 14, -40, -4, -42);
+  ctx.lineTo(-16, -46);
+  ctx.closePath();
+  ctx.fill();
 
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(8, 36, 290, 276);
-    ctx.fillStyle = '#14100d';
-    ctx.fillRect(9, 37, 288, 274);
+  // Swept dragon wing blade (left-upper arc)
+  ctx.beginPath();
+  ctx.moveTo(-8, -16);
+  ctx.bezierCurveTo(-36, -38, -64, -30, -72, -10);
+  ctx.bezierCurveTo(-50, -18, -32, -14, -20, -2);
+  ctx.bezierCurveTo(-40, -4, -58, 6, -62, 22);
+  ctx.bezierCurveTo(-42, 12, -26, 10, -10, 12);
+  ctx.closePath();
+  ctx.fill();
 
-    const lines = [
-      '┌──(ebenezer㉿kali)-[~]',
-      '└─$ nmap -sV -Pn 10.10.14.0/24',
-      '22/tcp   open  ssh     OpenSSH 9.6',
-      '80/tcp   open  http    nginx 1.24',
-      '443/tcp  open  https   TLSv1.3',
-      '514/udp  open  syslog  Wazuh-SIEM',
-      '└─$ tshark -i eth0 -Y "dns"',
-      `pkt#${Math.floor(t * 14) % 999} 192.168.1.42 -> DNS A`,
-      `pkt#${Math.floor(t * 14 + 3) % 999} TLS ClientHello OK`,
-      '0 anomalies · baseline nominal',
-    ];
-    ctx.font = '11px monospace';
-    lines.forEach((line, idx) => {
-      ctx.fillStyle = idx < 2 ? GOLD_LIGHT : idx === 9 ? '#4ade80' : '#e7dfd4';
-      ctx.fillText(line, 18, 60 + idx * 24);
-    });
+  // Sharp Kali dragon jaw & crest horn
+  ctx.beginPath();
+  ctx.moveTo(-2, -52);
+  ctx.lineTo(-22, -62);
+  ctx.lineTo(-10, -45);
+  ctx.lineTo(-28, -42);
+  ctx.lineTo(-8, -36);
+  ctx.closePath();
+  ctx.fill();
 
-    ctx.strokeStyle = '#332922';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(306, 36, 198, 276);
-    ctx.fillStyle = '#14100d';
-    ctx.fillRect(307, 37, 196, 274);
+  // Trailing lower tail sweep
+  ctx.beginPath();
+  ctx.moveTo(-6, 16);
+  ctx.bezierCurveTo(-18, 34, -8, 54, 18, 62);
+  ctx.bezierCurveTo(2, 50, -2, 36, 6, 22);
+  ctx.closePath();
+  ctx.fill();
 
-    ctx.fillStyle = '#f4efe8';
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText('PACKET STREAM', 318, 58);
-
-    for (let i = 0; i < 10; i++) {
-      const h = 14 + Math.abs(Math.sin(t * 2.5 + i * 0.7)) * 75;
-      ctx.fillStyle = i % 3 === 0 ? GOLD : CYBER_ACCENT;
-      ctx.fillRect(320 + i * 17, 165 - h, 10, h);
-    }
-
-    ctx.fillStyle = '#a89f94';
-    ctx.font = '11px monospace';
-    ctx.fillText('SOC MODE: ACTIVE', 318, 205);
-    ctx.fillText('DUAL-BOOT: READY', 318, 228);
-    ctx.fillStyle = '#4ade80';
-    ctx.fillText('● FIREWALL ON', 318, 255);
-
-    texture.needsUpdate = true;
-  });
-
-  return texture;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.font = '600 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('K A L I   L I N U X', 0, 82);
+  ctx.restore();
 }
 
-function useSocRadarTexture() {
-  const { canvas, texture } = useMemo(() => {
+function useCmatrixKaliTexture() {
+  const { canvas, texture, drops, chars } = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = 400;
-    c.height = 300;
+    c.width = 768;
+    c.height = 432;
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    return { canvas: c, texture: t };
+    const cols = 48;
+    const d = Array.from({ length: cols }, (_, i) => ({
+      y: Math.random() * 432,
+      speed: 78 + (i % 5) * 26 + Math.random() * 40,
+      len: 10 + (i % 7) * 2,
+      cyan: i % 9 === 0,
+    }));
+    const glyphPool = '01ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾊﾋﾌﾍﾎﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛ#$%@*+';
+    return { canvas: c, texture: t, drops: d, chars: glyphPool };
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame((_, delta) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const t = clock.getElapsedTime();
+    const dt = Math.min(delta, 0.05);
 
-    ctx.fillStyle = '#0e0b09';
-    ctx.fillRect(0, 0, 400, 300);
+    ctx.fillStyle = '#030705';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const cx = 135;
-    const cy = 155;
-    ctx.strokeStyle = 'rgba(222, 200, 159, 0.22)';
-    ctx.lineWidth = 1.5;
-    [32, 64, 96].forEach((r) => {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.stroke();
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'left';
+    const colW = canvas.width / drops.length;
+
+    drops.forEach((drop, colIdx) => {
+      drop.y += drop.speed * dt;
+      if (drop.y - drop.len * 15 > canvas.height) {
+        drop.y = -Math.random() * 60;
+      }
+
+      const x = colIdx * colW + 2;
+      for (let k = 0; k < drop.len; k++) {
+        const gy = drop.y - k * 15;
+        if (gy < 0 || gy > canvas.height + 14) continue;
+        const fade = 1 - k / drop.len;
+        const ch = chars[Math.floor((colIdx * 13 + k * 7 + drop.y * 0.14) % chars.length)];
+        if (k === 0) {
+          ctx.fillStyle = drop.cyan ? 'rgba(210, 248, 255, 0.96)' : 'rgba(220, 255, 228, 0.95)';
+        } else {
+          ctx.fillStyle = drop.cyan
+            ? `rgba(56, 189, 248, ${(fade * 0.68).toFixed(2)})`
+            : `rgba(34, 197, 94, ${(fade * 0.72).toFixed(2)})`;
+        }
+        ctx.fillText(ch, x, gy);
+      }
     });
 
-    const angle = t * 1.6;
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(angle) * 96, cy + Math.sin(angle) * 96);
-    ctx.stroke();
-
-    const blips = [
-      [cx + 42, cy - 30],
-      [cx - 50, cy + 25],
-      [cx + 18, cy + 56],
-    ];
-    blips.forEach(([bx, by], i) => {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + i * 2);
-      ctx.fillStyle = i === 0 ? GOLD_LIGHT : '#4ade80';
-      ctx.globalAlpha = 0.4 + pulse * 0.6;
-      ctx.beginPath();
-      ctx.arc(bx, by, 4 + pulse * 2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-
-    ctx.fillStyle = GOLD_LIGHT;
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('SIEM // WAZUH', 255, 55);
-    ctx.fillStyle = '#e7dfd4';
-    ctx.font = '11px monospace';
-    ctx.fillText('EVENTS: 14,820', 255, 88);
-    ctx.fillText('ALERTS: 0 CRIT', 255, 114);
-    ctx.fillText('RULES:  SIGMA', 255, 140);
-    ctx.fillText('PCAP:   CLEAN', 255, 166);
-    ctx.fillStyle = '#4ade80';
-    ctx.fillText('STATUS: GUARD', 255, 205);
+    // Centered crisp white Kali Linux dragon logo sitting cleanly atop the cmatrix stream
+    drawKaliDragon(ctx, canvas.width * 0.5, canvas.height * 0.48, 1.18);
 
     texture.needsUpdate = true;
   });
@@ -643,10 +625,10 @@ function useAnalystLogTexture() {
     if (!ctx) return;
     const t = clock.getElapsedTime();
 
-    ctx.fillStyle = '#09090c';
+    ctx.fillStyle = '#07090b';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = '#151210';
+    ctx.fillStyle = '#111316';
     ctx.fillRect(0, 0, canvas.width, 32);
     ctx.fillStyle = '#dec89f';
     ctx.font = 'bold 12px monospace';
@@ -667,7 +649,7 @@ function useAnalystLogTexture() {
     rows.forEach((row, i) => {
       const y = 64 + i * 50;
       const shift = Math.sin(t * 2.2 + i) * 0.5 + 0.5;
-      ctx.fillStyle = `rgba(255,255,255,${0.03 + shift * 0.03})`;
+      ctx.fillStyle = `rgba(255,255,255,${0.025 + shift * 0.025})`;
       ctx.fillRect(14, y - 16, canvas.width - 28, 34);
       ctx.fillStyle = row.c;
       ctx.fillText(`[${row.k}]`, 22, y + 5);
@@ -676,7 +658,7 @@ function useAnalystLogTexture() {
     });
 
     const scanY = 42 + ((t * 55) % (canvas.height - 52));
-    ctx.fillStyle = 'rgba(222, 200, 159, 0.14)';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
     ctx.fillRect(10, scanY, canvas.width - 20, 2);
 
     texture.needsUpdate = true;
@@ -684,6 +666,93 @@ function useAnalystLogTexture() {
 
   return texture;
 }
+
+const FIBER_BUS_SPECS = [
+  // 1. Server Rack -> Sub-Desk Patch Hub (TX Primary)
+  {
+    pts: [
+      [-1.58, 0.92, -0.45],
+      [-1.32, 0.54, -0.45],
+      [-0.85, 0.42, -0.44],
+      [-0.25, 0.42, -0.44],
+    ],
+    color: '#38bdf8',
+    speed: 0.72,
+    dir: 1,
+  },
+  // 2. Sub-Desk Patch Hub -> Workstation PC CPU (Uplink Trunk)
+  {
+    pts: [
+      [-0.25, 0.42, -0.44],
+      [0.32, 0.42, -0.42],
+      [0.72, 0.56, -0.28],
+      [0.86, 0.74, -0.18],
+    ],
+    color: '#38bdf8',
+    speed: 0.85,
+    dir: 1,
+  },
+  // 3. Server Rack -> Auxiliary Telemetry Display (Log Stream)
+  {
+    pts: [
+      [-1.58, 1.12, -0.48],
+      [-1.38, 1.16, -0.34],
+      [-1.16, 1.16, -0.2],
+      [-1.08, 1.02, -0.14],
+    ],
+    color: '#4ade80',
+    speed: 0.64,
+    dir: 1,
+  },
+  // 4. Workstation CPU -> Main Kali DisplayPort Bus
+  {
+    pts: [
+      [0.74, 0.92, -0.22],
+      [0.42, 0.94, -0.34],
+      [0.08, 0.98, -0.32],
+      [-0.18, 1.06, -0.26],
+    ],
+    color: '#dec89f',
+    speed: 0.92,
+    dir: 1,
+  },
+  // 5. Return Telemetry ACK Bus: Main Display -> Server Backplane
+  {
+    pts: [
+      [-0.18, 1.02, -0.34],
+      [-0.78, 1.38, -0.62],
+      [-1.35, 1.32, -0.64],
+      [-1.72, 1.18, -0.58],
+    ],
+    color: '#dec89f',
+    speed: 0.58,
+    dir: 1,
+  },
+  // 6. Server Switch -> CPU Dedicated Encrypted Tunnel
+  {
+    pts: [
+      [-1.58, 1.24, -0.56],
+      [-0.95, 1.56, -0.72],
+      [0.12, 1.54, -0.68],
+      [0.82, 1.22, -0.22],
+    ],
+    color: '#38bdf8',
+    speed: 0.52,
+    dir: 1,
+  },
+  // 7. Rear Fiber Patch Spine into Dark Space
+  {
+    pts: [
+      [-1.88, 0.58, -0.82],
+      [-0.9, 0.58, -1.15],
+      [0.45, 0.58, -1.12],
+      [1.25, 0.85, -0.65],
+    ],
+    color: '#4ade80',
+    speed: 0.44,
+    dir: 1,
+  },
+];
 
 const CyberLandChapter3D: React.FC<{
   theme: 'light' | 'dark';
@@ -694,69 +763,61 @@ const CyberLandChapter3D: React.FC<{
 }> = ({ theme, scrollRef, pointerRef, cyberFocusKey, onSelectCyberFocus }) => {
   const rootRef = useRef<THREE.Group>(null);
   const groupRef = useRef<THREE.Group>(null);
-  const orbitRingRef = useRef<THREE.Mesh>(null);
-  const outerRingRef = useRef<THREE.Mesh>(null);
-  const radarDishRef = useRef<THREE.Group>(null);
-  const packetOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
+  const fanRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const fiberMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
+  const nodeOrbRefs = useRef<Array<THREE.Mesh | null>>([]);
 
-  const leftScreenTex = useTerminalScreenTexture();
-  const rightScreenTex = useSocRadarTexture();
+  const kaliCmatrixTex = useCmatrixKaliTexture();
   const logScreenTex = useAnalystLogTexture();
   const isDark = theme === 'dark';
 
-  const { arcGeos, curves } = useMemo(() => {
-    const c1 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.82, 1.05, -0.58),
-      new THREE.Vector3(-1.12, 1.78, -0.35),
-      new THREE.Vector3(-0.32, 1.38, -0.22),
-    ]);
-    const c2 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.76, 1.32, -0.14),
-      new THREE.Vector3(1.34, 1.72, -0.4),
-      new THREE.Vector3(1.86, 0.92, -0.62),
-    ]);
-    const c3 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.98, 1.35, -0.02),
-      new THREE.Vector3(-0.62, 1.65, -0.18),
-      new THREE.Vector3(-0.28, 1.38, -0.22),
-    ]);
-
-    return {
-      curves: [c1, c2, c3],
-      arcGeos: [
-        new THREE.TubeGeometry(c1, 28, 0.0085, 8, false),
-        new THREE.TubeGeometry(c2, 28, 0.0085, 8, false),
-        new THREE.TubeGeometry(c3, 24, 0.007, 8, false),
-      ],
-    };
+  const fiberGeos = useMemo(() => {
+    return FIBER_BUS_SPECS.map((spec) => {
+      const vecs = spec.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vecs), 44, 0.0068, 8, false);
+    });
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
+    const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
     const w = chapterWeight(p, 0.35, 0.88, 1.48, 1.92);
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.1, 0.05, w), 0);
-      const sc = THREE.MathUtils.lerp(0.72, 1.0, w);
+      rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.1, 0.06, w), 0);
+      const sc = THREE.MathUtils.lerp(0.74, 1.0, w);
       rootRef.current.scale.set(sc, sc, sc);
     }
 
     if (groupRef.current) {
       groupRef.current.rotation.y = cyberFocusKey
         ? THREE.MathUtils.lerp(groupRef.current.rotation.y, 0, 0.08)
-        : Math.sin(t * 0.22) * 0.07 + pointerRef.current.x * 0.065;
+        : Math.sin(t * 0.2) * 0.06 + pointerRef.current.x * 0.065;
     }
-    if (orbitRingRef.current) orbitRingRef.current.rotation.z = t * 0.24;
-    if (outerRingRef.current) outerRingRef.current.rotation.z = -t * 0.14;
-    if (radarDishRef.current) radarDishRef.current.rotation.y = Math.sin(t * 0.55) * 0.65;
 
-    packetOrbsRef.current.forEach((orb, idx) => {
-      if (!orb) return;
-      const curve = curves[idx % curves.length];
-      const u = (t * 0.42 + idx * 0.33) % 1;
-      orb.position.copy(curve.getPointAt(u));
+    fanRefs.current.forEach((fan) => {
+      if (fan) fan.rotation.z -= dt * 7.5;
+    });
+
+    fiberMatsRef.current.forEach((mat, idx) => {
+      if (mat) {
+        mat.uniforms.uTime.value = t;
+        mat.uniforms.uHighlight.value = THREE.MathUtils.lerp(
+          mat.uniforms.uHighlight.value,
+          cyberFocusKey === 'logs' ? 1.45 : 1.0,
+          0.08
+        );
+        void idx;
+      }
+    });
+
+    nodeOrbRefs.current.forEach((orb, idx) => {
+      if (orb) {
+        const s = 0.85 + 0.3 * Math.sin(t * 3.5 + idx * 1.1);
+        orb.scale.setScalar(s);
+      }
     });
   });
 
@@ -767,214 +828,264 @@ const CyberLandChapter3D: React.FC<{
 
   return (
     <group ref={rootRef}>
-      <ambientLight intensity={isDark ? 1.1 : 1.3} />
-      <directionalLight position={[6, 10, 6]} intensity={1.75} color="#fff7eb" />
-      <pointLight position={[-3.2, 4.0, 3.0]} intensity={2.6} color={GOLD_LIGHT} distance={15} />
-      <pointLight position={[3.0, 2.2, -2.0]} intensity={1.7} color={CYBER_ACCENT} distance={12} />
+      <ambientLight intensity={isDark ? 1.05 : 1.25} />
+      <directionalLight position={[5, 9, 6]} intensity={1.7} color="#fff7eb" />
+      <pointLight position={[-2.4, 3.2, 2.8]} intensity={2.2} color={GOLD_LIGHT} distance={14} />
+      <pointLight position={[2.2, 2.0, 1.8]} intensity={1.9} color={CYBER_ACCENT} distance={12} />
 
-      <Float speed={1.05} rotationIntensity={0.025} floatIntensity={0.18}>
+      <Float speed={0.95} rotationIntensity={0.02} floatIntensity={0.14}>
         <group ref={groupRef} position={[0, -0.35, 0]}>
-          {/* Boundaryless Orbital Calibration Reticle Rings (no solid platform or floor slab) */}
-          <mesh ref={orbitRingRef} position={[0, 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[2.95, 0.008, 8, 96]} />
-            <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.28} />
-          </mesh>
-          <mesh ref={outerRingRef} position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[3.45, 0.006, 8, 108]} />
-            <meshBasicMaterial color={CYBER_ACCENT} transparent opacity={0.18} />
-          </mesh>
-
-          {/* Weightless Analyst Desk & Tri-Monitor Kali Workstation */}
-          <group position={[0.14, 0.16, -0.05]}>
+          {/* Minimalist Brushed-Carbon Desktop Workstation (Zero Perimeter Borders) */}
+          <group position={[0.14, 0.16, -0.04]}>
             <mesh position={[0, 0.72, 0]}>
-              <boxGeometry args={[2.55, 0.075, 1.12]} />
-              <meshPhysicalMaterial color="#181310" roughness={0.28} metalness={0.55} clearcoat={0.7} />
+              <boxGeometry args={[2.56, 0.048, 1.06]} />
+              <meshPhysicalMaterial color="#12100f" roughness={0.28} metalness={0.62} clearcoat={0.55} />
             </mesh>
-            <mesh position={[0, 0.72, 0.565]}>
-              <boxGeometry args={[2.5, 0.018, 0.015]} />
+            <mesh position={[0, 0.72, 0.534]}>
+              <boxGeometry args={[2.54, 0.012, 0.008]} />
               <meshBasicMaterial color={GOLD} />
             </mesh>
             {[
-              [-1.12, 0.38, -0.44],
-              [1.12, 0.38, -0.44],
-              [-1.12, 0.38, 0.44],
-              [1.12, 0.38, 0.44],
+              [-1.16, 0.36, -0.44],
+              [1.16, 0.36, -0.44],
+              [-1.16, 0.36, 0.44],
+              [1.16, 0.36, 0.44],
             ].map(([x, y, z], idx) => (
               <mesh key={idx} position={[x, y, z]}>
-                <boxGeometry args={[0.06, 0.68, 0.06]} />
-                <meshStandardMaterial color="#120f0d" metalness={0.7} roughness={0.28} />
+                <boxGeometry args={[0.044, 0.68, 0.044]} />
+                <meshStandardMaterial color="#191614" metalness={0.78} roughness={0.26} />
               </mesh>
             ))}
 
-            {/* Vertical Left Analyst Telemetry Screen (Suricata / Volatility 3) */}
+            {/* Primary Ultrawide Display: Full-Screen Cmatrix + Centered White Kali Linux Logo */}
             <group
-              position={[-0.96, 1.18, -0.02]}
-              rotation={[0, 0.42, 0]}
-              onClick={() => pick('logs', 'Suricata EVE JSON & Volatility 3 Log Triage')}
+              position={[-0.18, 1.24, -0.22]}
+              onClick={() => pick('desk', 'Kali Linux Wayland Workspace — Cmatrix Kernel Shell')}
             >
-              <mesh position={[0, -0.34, -0.04]}>
-                <cylinderGeometry args={[0.032, 0.045, 0.34, 12]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.75} roughness={0.2} />
+              <mesh position={[0, -0.32, -0.05]}>
+                <cylinderGeometry args={[0.036, 0.05, 0.38, 12]} />
+                <meshStandardMaterial color="#2a2420" metalness={0.82} roughness={0.22} />
+              </mesh>
+              <mesh position={[0, -0.48, 0]}>
+                <boxGeometry args={[0.42, 0.018, 0.2]} />
+                <meshStandardMaterial color="#1b1715" metalness={0.78} roughness={0.22} />
               </mesh>
               <mesh>
-                <boxGeometry args={[0.58, 0.86, 0.042]} />
-                <meshStandardMaterial color="#14110f" roughness={0.28} metalness={0.65} />
+                <boxGeometry args={[1.64, 0.92, 0.04]} />
+                <meshStandardMaterial color="#0d0c0c" roughness={0.24} metalness={0.72} />
               </mesh>
               <mesh position={[0, 0, 0.024]}>
-                <planeGeometry args={[0.52, 0.78]} />
+                <planeGeometry args={[1.56, 0.86]} />
+                <meshBasicMaterial map={kaliCmatrixTex} />
+              </mesh>
+            </group>
+
+            {/* Auxiliary Vertical Telemetry Display */}
+            <group
+              position={[-1.12, 1.15, -0.08]}
+              rotation={[0, 0.38, 0]}
+              onClick={() => pick('logs', 'Fiber Telemetry Bus & Suricata EVE Pipeline')}
+            >
+              <mesh position={[0, -0.32, -0.04]}>
+                <cylinderGeometry args={[0.026, 0.038, 0.34, 10]} />
+                <meshStandardMaterial color="#2a2420" metalness={0.8} roughness={0.22} />
+              </mesh>
+              <mesh>
+                <boxGeometry args={[0.5, 0.78, 0.036]} />
+                <meshStandardMaterial color="#0d0c0c" roughness={0.25} metalness={0.7} />
+              </mesh>
+              <mesh position={[0, 0, 0.022]}>
+                <planeGeometry args={[0.45, 0.71]} />
                 <meshBasicMaterial map={logScreenTex} />
               </mesh>
             </group>
 
-            {/* Primary Center Monitor (Kali Hyprland Workspace) */}
+            {/* Tempered-Glass Desktop PC CPU Tower (GPU + Cooling Fans + RAM Bars) */}
             <group
-              position={[-0.14, 1.24, -0.26]}
-              onClick={() => pick('desk', 'Kali Linux (Hyprland) + Dual-Boot Workstation')}
+              position={[0.88, 1.06, -0.05]}
+              rotation={[0, -0.26, 0]}
+              onClick={() => pick('cpu', 'Workstation PC Tower: Dual-Boot Kali & Hardware Acceleration')}
             >
-              <mesh position={[0, -0.32, -0.05]}>
-                <cylinderGeometry args={[0.045, 0.065, 0.38, 12]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.75} roughness={0.2} />
-              </mesh>
-              <mesh position={[0, -0.48, 0]}>
-                <boxGeometry args={[0.4, 0.025, 0.22]} />
-                <meshStandardMaterial color="#1f1713" metalness={0.7} roughness={0.2} />
-              </mesh>
+              {/* Main anodized chassis */}
               <mesh>
-                <boxGeometry args={[1.38, 0.82, 0.05]} />
-                <meshStandardMaterial color="#14110f" roughness={0.28} metalness={0.65} />
+                <boxGeometry args={[0.42, 0.62, 0.54]} />
+                <meshPhysicalMaterial color="#111012" roughness={0.26} metalness={0.72} clearcoat={0.5} />
               </mesh>
-              <mesh position={[0, 0, 0.028]}>
-                <planeGeometry args={[1.3, 0.74]} />
-                <meshBasicMaterial map={leftScreenTex} />
+              {/* Smoked Glass Window Side Panel */}
+              <mesh position={[-0.214, 0.01, 0]}>
+                <boxGeometry args={[0.01, 0.52, 0.44]} />
+                <meshPhysicalMaterial
+                  color="#0a0c10"
+                  metalness={0.35}
+                  roughness={0.08}
+                  clearcoat={1}
+                  transparent
+                  opacity={0.55}
+                />
+              </mesh>
+              {/* Illuminated Interior GPU Backplate */}
+              <mesh position={[-0.08, -0.08, 0.02]}>
+                <boxGeometry args={[0.2, 0.05, 0.34]} />
+                <meshStandardMaterial color="#1e242b" emissive={CYBER_ACCENT} emissiveIntensity={0.45} />
+              </mesh>
+              <mesh position={[-0.182, -0.06, 0.02]}>
+                <boxGeometry args={[0.01, 0.014, 0.28]} />
+                <meshBasicMaterial color={CYBER_ACCENT} />
+              </mesh>
+              {/* Glowing Dual Memory Channels */}
+              {[0.02, 0.05].map((mz, mi) => (
+                <mesh key={mi} position={[-0.09, 0.1, mz]}>
+                  <boxGeometry args={[0.08, 0.14, 0.012]} />
+                  <meshBasicMaterial color={GOLD_LIGHT} />
+                </mesh>
+              ))}
+              {/* Spinning Internal Cooling Fans */}
+              {[-0.14, 0.14].map((fz, fi) => (
+                <mesh
+                  key={fi}
+                  position={[-0.175, 0.15, fz]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  ref={(el) => {
+                    fanRefs.current[fi] = el;
+                  }}
+                >
+                  <torusGeometry args={[0.065, 0.012, 8, 6]} />
+                  <meshBasicMaterial color={fi === 0 ? CYBER_ACCENT : GOLD_LIGHT} />
+                </mesh>
+              ))}
+              {/* Front Mesh Vertical Telemetry Strip */}
+              <mesh position={[0.08, 0.02, 0.275]}>
+                <boxGeometry args={[0.014, 0.46, 0.01]} />
+                <meshBasicMaterial color={CYBER_ACCENT} />
               </mesh>
             </group>
 
-            {/* Right Monitor (SOC SIEM Radar) */}
-            <group
-              position={[0.78, 1.18, -0.1]}
-              rotation={[0, -0.42, 0]}
-              onClick={() => pick('radar', 'SOC SIEM Detection & Wazuh Alert Radar')}
-            >
-              <mesh position={[0, -0.3, -0.04]}>
-                <cylinderGeometry args={[0.036, 0.05, 0.34, 12]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.75} roughness={0.2} />
-              </mesh>
-              <mesh>
-                <boxGeometry args={[0.84, 0.68, 0.045]} />
-                <meshStandardMaterial color="#14110f" roughness={0.28} metalness={0.65} />
-              </mesh>
-              <mesh position={[0, 0, 0.026]}>
-                <planeGeometry args={[0.77, 0.61]} />
-                <meshBasicMaterial map={rightScreenTex} />
-              </mesh>
-            </group>
-
-            {/* Mechanical Keyboard & Mouse */}
-            <mesh position={[-0.14, 0.775, 0.24]} rotation={[0.04, 0, 0]}>
-              <boxGeometry args={[0.7, 0.03, 0.23]} />
-              <meshStandardMaterial color="#14110f" roughness={0.35} />
+            {/* Sleek Low-Profile Keyboard & Mouse */}
+            <mesh position={[-0.18, 0.76, 0.24]} rotation={[0.03, 0, 0]}>
+              <boxGeometry args={[0.66, 0.024, 0.21]} />
+              <meshStandardMaterial color="#161414" roughness={0.38} metalness={0.45} />
             </mesh>
-            <mesh position={[-0.14, 0.795, 0.24]} rotation={[0.04, 0, 0]}>
-              <boxGeometry args={[0.64, 0.012, 0.18]} />
-              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.45} />
+            <mesh position={[-0.18, 0.752, 0.24]} rotation={[0.03, 0, 0]}>
+              <boxGeometry args={[0.67, 0.008, 0.218]} />
+              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.28} />
             </mesh>
-            <mesh position={[0.38, 0.78, 0.25]}>
-              <boxGeometry args={[0.1, 0.035, 0.16]} />
-              <meshStandardMaterial color="#1f1713" roughness={0.28} />
+            <mesh position={[0.3, 0.76, 0.25]}>
+              <boxGeometry args={[0.09, 0.03, 0.14]} />
+              <meshStandardMaterial color="#1b1817" roughness={0.28} metalness={0.5} />
             </mesh>
-
-            {/* Ergonomic Analyst Chair */}
-            <group position={[-0.14, 0.04, 0.96]}>
-              <mesh position={[0, 0.32, 0]}>
-                <cylinderGeometry args={[0.035, 0.035, 0.32, 10]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.75} />
-              </mesh>
-              <mesh position={[0, 0.08, 0]}>
-                <cylinderGeometry args={[0.28, 0.28, 0.04, 5]} />
-                <meshStandardMaterial color="#1f1713" metalness={0.65} />
-              </mesh>
-              <mesh position={[0, 0.5, 0]}>
-                <boxGeometry args={[0.54, 0.08, 0.5]} />
-                <meshStandardMaterial color="#14110f" roughness={0.45} />
-              </mesh>
-              <mesh position={[0, 0.9, 0.21]} rotation={[-0.1, 0, 0]}>
-                <boxGeometry args={[0.5, 0.74, 0.08]} />
-                <meshStandardMaterial color="#14110f" roughness={0.45} />
-              </mesh>
-              <mesh position={[0, 0.94, 0.165]} rotation={[-0.1, 0, 0]}>
-                <boxGeometry args={[0.1, 0.5, 0.015]} />
-                <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.65} />
-              </mesh>
-            </group>
           </group>
 
-          {/* Floating Homelab Blade Server Stack */}
+          {/* Enterprise Homelab Server Rack & Fiber Switch */}
           <group
-            position={[-1.82, 0.74, -0.58]}
-            rotation={[0, 0.38, 0]}
-            onClick={() => pick('server', 'Lab Server Rack: Wazuh / Suricata / PCAP Capture')}
+            position={[-1.88, 0.7, -0.58]}
+            rotation={[0, 0.36, 0]}
+            onClick={() => pick('server', 'Enterprise Lab Server Rack: Wazuh / Suricata / Packet Capture')}
           >
             <mesh>
-              <boxGeometry args={[0.58, 1.1, 0.54]} />
-              <meshPhysicalMaterial color="#14110f" roughness={0.3} metalness={0.62} clearcoat={0.5} />
+              <boxGeometry args={[0.6, 1.24, 0.56]} />
+              <meshPhysicalMaterial color="#111011" roughness={0.28} metalness={0.68} clearcoat={0.45} />
             </mesh>
-            {[0.34, 0.12, -0.1, -0.32].map((y, i) => (
-              <group key={i} position={[0, y, 0.275]}>
+            {/* Top L2 Optical Switch Bar */}
+            <mesh position={[0, 0.48, 0.286]}>
+              <boxGeometry args={[0.52, 0.09, 0.02]} />
+              <meshStandardMaterial color="#1e1b18" metalness={0.7} />
+            </mesh>
+            {[-0.18, -0.1, -0.02, 0.06, 0.14].map((px, pi) => (
+              <mesh key={pi} position={[px, 0.48, 0.3]}>
+                <sphereGeometry args={[0.012, 8, 8]} />
+                <meshBasicMaterial color={pi % 2 === 0 ? CYBER_ACCENT : '#4ade80'} />
+              </mesh>
+            ))}
+            {/* 4 Hot-Swap Blade Units */}
+            {[0.24, 0.04, -0.16, -0.36].map((y, i) => (
+              <group key={i} position={[0, y, 0.285]}>
                 <mesh>
-                  <boxGeometry args={[0.48, 0.11, 0.02]} />
-                  <meshStandardMaterial color="#1f1713" />
+                  <boxGeometry args={[0.5, 0.12, 0.018]} />
+                  <meshStandardMaterial color="#1a1715" metalness={0.55} />
                 </mesh>
-                <mesh position={[-0.17, 0, 0.015]}>
-                  <sphereGeometry args={[0.018, 8, 8]} />
-                  <meshStandardMaterial
-                    color={i % 2 === 0 ? '#4ade80' : GOLD_LIGHT}
-                    emissive={i % 2 === 0 ? '#4ade80' : GOLD}
-                    emissiveIntensity={1.5}
-                  />
+                <mesh position={[-0.18, 0, 0.014]}>
+                  <sphereGeometry args={[0.015, 8, 8]} />
+                  <meshBasicMaterial color={i % 2 === 0 ? '#4ade80' : GOLD_LIGHT} />
+                </mesh>
+                <mesh position={[0.14, 0, 0.012]}>
+                  <boxGeometry args={[0.18, 0.016, 0.006]} />
+                  <meshBasicMaterial color={i === 1 ? CYBER_ACCENT : GOLD} />
                 </mesh>
               </group>
             ))}
           </group>
 
-          {/* Suspended Packet Telemetry Dish */}
-          <group
-            ref={radarDishRef}
-            position={[1.86, 0.52, -0.62]}
-            onClick={() => pick('dish', 'Packet & Wireless Recon Telemetry Dish')}
+          {/* Sub-Desk Optical Distribution Patch Node */}
+          <mesh
+            position={[-0.25, 0.42, -0.44]}
+            onClick={() => pick('logs', 'Fiber Telemetry Bus & Suricata EVE Pipeline')}
           >
-            <mesh position={[0, 0, 0]}>
-              <cylinderGeometry args={[0.08, 0.12, 0.54, 12]} />
-              <meshStandardMaterial color="#3c322b" metalness={0.68} />
-            </mesh>
-            <mesh position={[0, 0.4, 0.08]} rotation={[0.55, 0, 0]}>
-              <sphereGeometry args={[0.34, 18, 12, 0, Math.PI * 2, 0, 0.9]} />
-              <meshStandardMaterial color="#1f1713" side={THREE.DoubleSide} metalness={0.55} />
-            </mesh>
-            <mesh position={[0, 0.5, 0.2]}>
-              <sphereGeometry args={[0.048, 12, 12]} />
-              <meshBasicMaterial color={CYBER_ACCENT} />
-            </mesh>
-          </group>
+            <boxGeometry args={[0.24, 0.06, 0.14]} />
+            <meshStandardMaterial color="#1a181a" emissive={CYBER_ACCENT} emissiveIntensity={0.4} metalness={0.8} />
+          </mesh>
 
-          {/* Illuminated Telemetry Flow Arcs */}
-          {arcGeos.map((geo, i) => (
+          {/* 7 Detailed GLSL Animated Fiber-Optic Network Conduits (Server <-> Patch <-> CPU <-> Displays) */}
+          {fiberGeos.map((geo, i) => (
             <mesh key={i} geometry={geo}>
-              <meshBasicMaterial
-                color={i === 1 ? CYBER_ACCENT : GOLD_LIGHT}
+              <shaderMaterial
+                ref={(el) => {
+                  fiberMatsRef.current[i] = el;
+                }}
                 transparent
-                opacity={0.5}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+                uniforms={{
+                  uTime: { value: 0 },
+                  uColor: { value: new THREE.Color(FIBER_BUS_SPECS[i].color) },
+                  uSpeed: { value: FIBER_BUS_SPECS[i].speed },
+                  uPhase: { value: i * 0.29 },
+                  uHighlight: { value: 1.0 },
+                }}
+                vertexShader={`
+                  varying vec2 vUv;
+                  void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                  }
+                `}
+                fragmentShader={`
+                  uniform float uTime;
+                  uniform vec3 uColor;
+                  uniform float uSpeed;
+                  uniform float uPhase;
+                  uniform float uHighlight;
+                  varying vec2 vUv;
+                  void main() {
+                    float travel1 = fract(vUv.x * 1.4 - uTime * uSpeed + uPhase);
+                    float travel2 = fract(vUv.x * 1.4 - uTime * uSpeed + uPhase + 0.5);
+                    float p1 = exp(-pow(abs(travel1 - 0.5) * 14.0, 2.0));
+                    float p2 = exp(-pow(abs(travel2 - 0.5) * 14.0, 2.0)) * 0.65;
+                    float tail = smoothstep(0.55, 0.35, travel1) * smoothstep(0.18, 0.5, travel1) * 0.35;
+                    float energy = 0.16 + (p1 + p2 + tail) * 0.95 * uHighlight;
+                    vec3 col = mix(uColor, vec3(1.0, 0.98, 0.94), p1 * 0.55);
+                    gl_FragColor = vec4(col * 1.15, clamp(energy, 0.0, 1.0));
+                  }
+                `}
               />
             </mesh>
           ))}
-          {[0, 1, 2, 3, 4].map((idx) => (
+
+          {/* Fiber Port Optical Junction Orbs */}
+          {[
+            [-1.58, 0.92, -0.45],
+            [-0.25, 0.45, -0.44],
+            [0.86, 0.74, -0.18],
+            [-0.18, 1.06, -0.26],
+          ].map(([jx, jy, jz], idx) => (
             <mesh
               key={idx}
+              position={[jx, jy, jz]}
               ref={(el) => {
-                packetOrbsRef.current[idx] = el;
+                nodeOrbRefs.current[idx] = el;
               }}
             >
-              <sphereGeometry args={[0.04, 10, 10]} />
-              <meshBasicMaterial color={idx % 2 === 0 ? GOLD_LIGHT : CYBER_ACCENT} />
+              <sphereGeometry args={[0.026, 10, 10]} />
+              <meshBasicMaterial color={idx % 2 === 0 ? CYBER_ACCENT : GOLD_LIGHT} />
             </mesh>
           ))}
         </group>
@@ -1057,9 +1168,9 @@ const GalaxySolarChapter3D: React.FC<{
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.32, 0.88, w);
+      const sc = THREE.MathUtils.lerp(0.32, 0.84, w);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(1.78, 0.14, 0);
+      rootRef.current.position.set(1.94, 0.1, 0);
       rootRef.current.rotation.x = 0.44 + pointerRef.current.y * 0.14;
       rootRef.current.rotation.y = pointerRef.current.x * 0.22;
     }
@@ -1658,7 +1769,7 @@ const ContactObservatoryChapter3D: React.FC<{
   );
 
   const ribCount = 34;
-  const archCount = 14;
+  const archCount = 15;
 
   useEffect(() => {
     archMatsRef.current = archRefs.current.map((grp) => {
@@ -1748,24 +1859,36 @@ const ContactObservatoryChapter3D: React.FC<{
       (rib.material as THREE.MeshBasicMaterial).opacity = farFade * 0.36;
     });
 
-    // 14 architectural colonnade arches pre-existing from deep horizon haze (-41) to behind the camera (+8.0)
-    // Wrapping at +8.0 (behind camera.z = 6.25) ensures arches NEVER dissolve or spawn in front of Robo Spidey.
-    const aSpan = 49.0;
-    const zMin = -41.0;
+    // 15 architectural colonnade arches pre-existing from deep horizon abyss (-44) to behind the camera (+8.0)
+    // Wrapping at +8.0 (behind camera.z = 6.25) ensures arches NEVER pop in front of Robo Spidey,
+    // while progressive emissive & mist attenuation melts them smoothly into deep horizon darkness.
+    const aSpan = 52.0;
+    const zMin = -44.0;
     archRefs.current.forEach((arch, idx) => {
       if (!arch) return;
       const baseZ = (idx / archCount) * aSpan;
       const wrappedZ = ((((baseZ - travelRef.current) % aSpan) + aSpan) % aSpan) + zMin;
       arch.position.set(0, -0.84, wrappedZ);
 
-      const backFade = THREE.MathUtils.smoothstep(wrappedZ, zMin, -25.0);
-      const visAlpha = backFade;
+      const mist = THREE.MathUtils.smoothstep(wrappedZ, -43.5, -13.5);
+      const visAlpha = Math.pow(mist, 1.85);
+      const glowFade = Math.pow(THREE.MathUtils.smoothstep(wrappedZ, -35.0, -9.5), 1.6);
 
-      arch.visible = visAlpha > 0.01;
+      arch.visible = visAlpha > 0.008;
       const list = archMatsRef.current[idx];
       if (list) {
         for (let m = 0; m < list.length; m++) {
-          list[m].mat.opacity = list[m].baseOpacity * visAlpha;
+          const entry = list[m];
+          const mat = entry.mat;
+          const isAccent = m >= 3;
+          mat.opacity = entry.baseOpacity * (isAccent ? visAlpha * glowFade : visAlpha);
+          if ('emissiveIntensity' in mat && typeof (mat as THREE.MeshStandardMaterial).emissiveIntensity === 'number') {
+            const stdMat = mat as THREE.MeshStandardMaterial;
+            if (typeof stdMat.userData.baseEmissive !== 'number') {
+              stdMat.userData.baseEmissive = stdMat.emissiveIntensity;
+            }
+            stdMat.emissiveIntensity = stdMat.userData.baseEmissive * glowFade;
+          }
         }
       }
     });
@@ -1787,10 +1910,10 @@ const ContactObservatoryChapter3D: React.FC<{
       <pointLight position={[2, 2, -6]} intensity={2.4} color={CYBER_ACCENT} />
 
       <group ref={walkerWorldRef}>
-        {/* Deep Horizon Eclipse Sun anchored far behind all terrain & arches */}
-        <group position={[0, 3.35, -39]}>
+        {/* Deep Horizon Eclipse Sun anchored behind -44m arch terminus */}
+        <group position={[0, 3.35, -46]}>
           <mesh>
-            <planeGeometry args={[17.0, 17.0]} />
+            <planeGeometry args={[18.0, 18.0]} />
             <shaderMaterial
               ref={eclipseMatRef}
               transparent
@@ -1813,11 +1936,11 @@ const ContactObservatoryChapter3D: React.FC<{
                   float ang = atan(p.y, p.x);
                   float flare = sin(ang * 8.0 + uTime * 1.1) * 0.02 + cos(ang * 5.0 - uTime * 0.7) * 0.016;
                   float rim = exp(-pow((r - (0.45 + flare)) * 10.5, 2.0));
-                  float halo = exp(-max(0.0, r - 0.4) * 3.2) * 0.44;
-                  float innerDark = smoothstep(0.34, 0.44, r);
+                  float halo = exp(-max(0.0, r - 0.4) * 3.4) * 0.28;
+                  float innerDark = smoothstep(0.35, 0.44, r);
                   vec3 col = mix(vec3(0.92, 0.62, 0.24), vec3(0.22, 0.74, 0.97), 0.5 + 0.5 * sin(ang + uTime * 0.4));
-                  float alpha = (rim * 0.85 + halo) * innerDark * smoothstep(1.0, 0.52, r);
-                  gl_FragColor = vec4(col * 1.15, alpha);
+                  float alpha = (rim * 0.78 + halo) * innerDark * smoothstep(1.0, 0.52, r);
+                  gl_FragColor = vec4(col * 1.05, alpha);
                 }
               `}
             />
@@ -2148,7 +2271,7 @@ const CameraRig: React.FC<{
     const vAnchor = vaultFocusRef.current;
 
     const portPos = [0, 0.08, 4.35];
-    const spacePos = [px * 0.35, 0.32 + py * 0.25, 6.8];
+    const spacePos = [px * 0.35, 0.34 + py * 0.25, 7.15];
     const labsPos = [px * 0.28, 0.15 + py * 0.22, 6.4];
     const vaultPos = [vAnchor.x * 0.25 + px * 0.42 + 0.35, 3.65 + py * 0.3, vAnchor.z * 0.2 + 12.4];
     const contactPos = [px * 1.35, 0.96 + py * 0.68, 6.25];
