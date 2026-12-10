@@ -21,7 +21,7 @@ class SoundEngine {
       this.masterGain.connect(this.ctx.destination);
 
       this.jazzGain = this.ctx.createGain();
-      this.jazzGain.gain.value = 0.19; // Pleasant low-medium background jazz volume
+      this.jazzGain.gain.value = 0.092; // Subtle midnight jazz ambient bed
       this.jazzGain.connect(this.masterGain);
     }
     if (this.ctx.state === 'suspended') {
@@ -193,12 +193,14 @@ class SoundEngine {
     if (!ctx || !this.jazzGain || this.jazzEnabled) return;
     this.jazzEnabled = true;
 
-    // Warm ii-V-I-vi lo-fi Rhodes jazz progression (Dm9 -> G13 -> Cmaj9 -> A7alt)
+    // Subtle 6-bar midnight neo-soul jazz progression (Fmaj9 -> Em7 -> Dm9 -> Cmaj9 -> Bbmaj7 -> A7#9)
     const progression: Array<{ bass: number; notes: number[] }> = [
-      { bass: 73.42, notes: [146.83, 174.61, 220.0, 261.63, 329.63] }, // Dm9
-      { bass: 98.0, notes: [174.61, 220.0, 246.94, 293.66, 329.63] },  // G13
-      { bass: 65.41, notes: [130.81, 164.81, 196.0, 246.94, 293.66] }, // Cmaj9
-      { bass: 110.0, notes: [138.59, 174.61, 196.0, 261.63, 311.13] }, // A7alt
+      { bass: 87.31, notes: [174.61, 220.0, 261.63, 329.63, 392.0] },   // Fmaj9
+      { bass: 82.41, notes: [164.81, 196.0, 246.94, 293.66, 369.99] },  // Em7
+      { bass: 73.42, notes: [146.83, 174.61, 220.0, 261.63, 329.63] },  // Dm9
+      { bass: 65.41, notes: [130.81, 164.81, 196.0, 246.94, 293.66] },  // Cmaj9
+      { bass: 116.54, notes: [174.61, 220.0, 293.66, 349.23] },         // Bbmaj7
+      { bass: 110.0, notes: [138.59, 196.0, 261.63, 311.13] },          // A7#9
     ];
 
     const playBar = () => {
@@ -208,30 +210,30 @@ class SoundEngine {
       const chord = progression[this.chordIndex % progression.length];
       this.chordIndex++;
 
-      // Warm walking bass root + fifth
-      this.triggerBassNote(chord.bass, now, 1.35);
-      this.triggerBassNote(chord.bass * 1.498, now + 1.4, 0.9);
+      // Deep mellow upright bass anchor + gentle turnaround fifth
+      this.triggerBassNote(chord.bass, now, 1.9);
+      this.triggerBassNote(chord.bass * 1.498, now + 2.0, 1.15);
 
-      // Soft electric piano Rhodes voicing with gentle strum
+      // Velvet lo-fi Rhodes chord voicing (soft attack, silky decay)
       chord.notes.forEach((freq, i) => {
-        this.triggerRhodesNote(freq, now + i * 0.045, 2.35);
+        this.triggerRhodesNote(freq, now + i * 0.065, 3.15, 0.28);
       });
 
-      // Occasional delicate top-note improvisation sparkle
-      if (Math.random() > 0.3) {
-        const lickNote = chord.notes[2 + Math.floor(Math.random() * 3)] * 2;
-        this.triggerRhodesNote(lickNote, now + 1.15, 0.75, 0.25);
+      // Occasional delicate muted top melody bell
+      if (this.chordIndex % 2 === 0) {
+        const lickNote = chord.notes[chord.notes.length - 1] * 1.5;
+        this.triggerRhodesNote(lickNote, now + 1.65, 1.25, 0.14);
       }
 
-      // Soft brushed jazz ride / hi-hat pulse (4 beats across 2.4s bar)
-      [0, 0.6, 1.2, 1.6, 1.8].forEach((offset, idx) => {
-        this.triggerBrushHit(now + offset, idx === 0 || idx === 2 ? 0.05 : 0.03);
+      // Ultra-soft brushed ride whisper (barely perceptible swing groove)
+      [0, 0.85, 1.7, 2.25, 2.55].forEach((offset, idx) => {
+        this.triggerBrushHit(now + offset, idx === 0 || idx === 2 ? 0.022 : 0.014);
       });
     };
 
     this.playCurrentBar = playBar;
     playBar();
-    this.jazzTimer = window.setInterval(playBar, 2400);
+    this.jazzTimer = window.setInterval(playBar, 3200);
   }
 
   public stopJazz() {
@@ -243,7 +245,7 @@ class SoundEngine {
     }
   }
 
-  private triggerRhodesNote(freq: number, startTime: number, duration: number, level = 0.35) {
+  private triggerRhodesNote(freq: number, startTime: number, duration: number, level = 0.28) {
     if (!this.ctx || !this.jazzGain) return;
     const osc = this.ctx.createOscillator();
     const overtone = this.ctx.createOscillator();
@@ -253,19 +255,19 @@ class SoundEngine {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, startTime);
 
-    overtone.type = 'triangle';
+    overtone.type = 'sine';
     overtone.frequency.setValueAtTime(freq * 2, startTime);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1100, startTime);
-    filter.frequency.exponentialRampToValueAtTime(420, startTime + duration);
+    filter.frequency.setValueAtTime(640, startTime);
+    filter.frequency.exponentialRampToValueAtTime(280, startTime + duration);
 
     const overtoneGain = this.ctx.createGain();
-    overtoneGain.gain.setValueAtTime(0.08, startTime);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.25);
+    overtoneGain.gain.setValueAtTime(0.035, startTime);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.35);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(level * 0.28, startTime + 0.035);
+    gain.gain.linearRampToValueAtTime(level * 0.24, startTime + 0.08);
     gain.gain.exponentialRampToValueAtTime(0.0005, startTime + duration);
 
     osc.connect(filter);
@@ -276,8 +278,8 @@ class SoundEngine {
 
     osc.start(startTime);
     overtone.start(startTime);
-    osc.stop(startTime + duration + 0.05);
-    overtone.stop(startTime + duration + 0.05);
+    osc.stop(startTime + duration + 0.06);
+    overtone.stop(startTime + duration + 0.06);
   }
 
   private triggerBassNote(freq: number, startTime: number, duration: number) {
@@ -286,30 +288,30 @@ class SoundEngine {
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
-    osc.type = 'triangle';
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, startTime);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(320, startTime);
+    filter.frequency.setValueAtTime(220, startTime);
 
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.linearRampToValueAtTime(0.32, startTime + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+    gain.gain.linearRampToValueAtTime(0.28, startTime + 0.055);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
 
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(this.jazzGain);
     osc.start(startTime);
-    osc.stop(startTime + duration + 0.04);
+    osc.stop(startTime + duration + 0.05);
   }
 
   private triggerBrushHit(startTime: number, volume: number) {
     if (!this.ctx || !this.jazzGain) return;
-    const bufferSize = Math.floor(this.ctx.sampleRate * 0.055);
+    const bufferSize = Math.floor(this.ctx.sampleRate * 0.06);
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.38));
     }
 
     const noise = this.ctx.createBufferSource();
@@ -317,12 +319,12 @@ class SoundEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(5200, startTime);
-    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(3400, startTime);
+    filter.Q.value = 1.6;
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(volume, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.055);
+    gain.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.06);
 
     noise.connect(filter);
     filter.connect(gain);

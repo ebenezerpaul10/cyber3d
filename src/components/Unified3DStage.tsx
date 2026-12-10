@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Float, Html, Sparkles } from '@react-three/drei';
+import { Float, Html, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { LAB_PROJECTS, LabProject, PROFILE } from '../data/portfolioData';
 import { soundEngine } from '../utils/soundEngine';
@@ -11,7 +11,7 @@ import {
 } from './DriveWorldComponents';
 import { PostProcessingEffects } from './PostProcessingEffects';
 
-export type CyberFocusKey = 'desk' | 'radar' | 'server' | 'dish' | 'bot' | null;
+export type CyberFocusKey = 'desk' | 'radar' | 'server' | 'dish' | 'logs' | null;
 
 interface Unified3DStageProps {
   cyberFocusKey: CyberFocusKey;
@@ -38,7 +38,7 @@ const CYBER_CAMERA_TARGETS: Record<
   radar: { pos: [2.85, 1.85, 2.55], look: [0.85, 0.85, -0.15] },
   server: { pos: [-3.35, 1.95, 2.15], look: [-1.75, 0.45, -0.55] },
   dish: { pos: [3.4, 2.0, 1.95], look: [1.8, 0.45, -0.65] },
-  bot: { pos: [3.2, 1.85, 3.1], look: [2.05, 0.95, 0.95] },
+  logs: { pos: [-2.45, 2.1, 2.55], look: [-1.15, 1.15, -0.15] },
 };
 
 function useGlobalPointer() {
@@ -628,6 +628,63 @@ function useSocRadarTexture() {
   return texture;
 }
 
+function useAnalystLogTexture() {
+  const { canvas, texture } = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 360;
+    c.height = 512;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return { canvas: c, texture: t };
+  }, []);
+
+  useFrame(({ clock }) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const t = clock.getElapsedTime();
+
+    ctx.fillStyle = '#09090c';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#151210';
+    ctx.fillRect(0, 0, canvas.width, 32);
+    ctx.fillStyle = '#dec89f';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('SURICATA EVE // VOLATILITY 3', 14, 21);
+
+    const rows = [
+      { k: 'ALERT', v: 'ET SCAN Nmap SYN [T1046]', c: '#f87171' },
+      { k: 'WAZUH', v: 'rule:5710 sshd brute -> drop', c: '#dec89f' },
+      { k: 'PCAP ', v: '10.0.4.21:443 TLS1.3 JA3 ok', c: '#38bdf8' },
+      { k: 'VOL3 ', v: 'windows.pstree pid:4812 clean', c: '#4ade80' },
+      { k: 'AUDIT', v: 'hyprland-sec tty2 verified', c: '#b98a3d' },
+      { k: 'DNS  ', v: 'sinkhole NXDOMAIN 0 beacons', c: '#38bdf8' },
+      { k: 'HASH ', v: 'sha256 triage 100% matched', c: '#4ade80' },
+      { k: 'RULE ', v: 'sigma_proc_creation_susp 0', c: '#dec89f' },
+    ];
+
+    ctx.font = '12px monospace';
+    rows.forEach((row, i) => {
+      const y = 64 + i * 50;
+      const shift = Math.sin(t * 2.2 + i) * 0.5 + 0.5;
+      ctx.fillStyle = `rgba(255,255,255,${0.03 + shift * 0.03})`;
+      ctx.fillRect(14, y - 16, canvas.width - 28, 34);
+      ctx.fillStyle = row.c;
+      ctx.fillText(`[${row.k}]`, 22, y + 5);
+      ctx.fillStyle = '#e5ded2';
+      ctx.fillText(row.v, 86, y + 5);
+    });
+
+    const scanY = 42 + ((t * 55) % (canvas.height - 52));
+    ctx.fillStyle = 'rgba(222, 200, 159, 0.14)';
+    ctx.fillRect(10, scanY, canvas.width - 20, 2);
+
+    texture.needsUpdate = true;
+  });
+
+  return texture;
+}
+
 const CyberLandChapter3D: React.FC<{
   theme: 'light' | 'dark';
   scrollRef: React.MutableRefObject<number>;
@@ -640,47 +697,37 @@ const CyberLandChapter3D: React.FC<{
   const orbitRingRef = useRef<THREE.Mesh>(null);
   const outerRingRef = useRef<THREE.Mesh>(null);
   const radarDishRef = useRef<THREE.Group>(null);
-  const sentinelBotRef = useRef<THREE.Group>(null);
-  const sentinelHeadRef = useRef<THREE.Group>(null);
   const packetOrbsRef = useRef<Array<THREE.Mesh | null>>([]);
-  const waterfallMatRef = useRef<THREE.ShaderMaterial>(null);
-  const patrolDroneRef = useRef<THREE.Group>(null);
-  const showPinsRef = useRef(false);
-  const [showPins, setShowPins] = React.useState(false);
 
   const leftScreenTex = useTerminalScreenTexture();
   const rightScreenTex = useSocRadarTexture();
+  const logScreenTex = useAnalystLogTexture();
   const isDark = theme === 'dark';
 
-  const { arcGeos, curves, waterfallGeo } = useMemo(() => {
+  const { arcGeos, curves } = useMemo(() => {
     const c1 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.78, 1.15, -0.55),
-      new THREE.Vector3(-1.05, 1.85, -0.4),
-      new THREE.Vector3(-0.28, 1.4, -0.25),
+      new THREE.Vector3(-1.82, 1.05, -0.58),
+      new THREE.Vector3(-1.12, 1.78, -0.35),
+      new THREE.Vector3(-0.32, 1.38, -0.22),
     ]);
     const c2 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.76, 1.35, -0.12),
-      new THREE.Vector3(1.3, 1.75, -0.38),
-      new THREE.Vector3(1.82, 0.95, -0.65),
+      new THREE.Vector3(0.76, 1.32, -0.14),
+      new THREE.Vector3(1.34, 1.72, -0.4),
+      new THREE.Vector3(1.86, 0.92, -0.62),
+    ]);
+    const c3 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.98, 1.35, -0.02),
+      new THREE.Vector3(-0.62, 1.65, -0.18),
+      new THREE.Vector3(-0.28, 1.38, -0.22),
     ]);
 
-    const wfCount = 72;
-    const wfPos = new Float32Array(wfCount * 3);
-    const wfSeed = new Float32Array(wfCount);
-    for (let i = 0; i < wfCount; i++) {
-      wfPos[i * 3] = 2.65 + (Math.random() - 0.5) * 0.45;
-      wfPos[i * 3 + 1] = -0.15;
-      wfPos[i * 3 + 2] = 0.8 + (Math.random() - 0.5) * 0.6;
-      wfSeed[i] = Math.random();
-    }
-    const wGeo = new THREE.BufferGeometry();
-    wGeo.setAttribute('position', new THREE.BufferAttribute(wfPos, 3));
-    wGeo.setAttribute('aSeed', new THREE.BufferAttribute(wfSeed, 1));
-
     return {
-      curves: [c1, c2],
-      arcGeos: [new THREE.TubeGeometry(c1, 28, 0.011, 8, false), new THREE.TubeGeometry(c2, 28, 0.011, 8, false)],
-      waterfallGeo: wGeo,
+      curves: [c1, c2, c3],
+      arcGeos: [
+        new THREE.TubeGeometry(c1, 28, 0.0085, 8, false),
+        new THREE.TubeGeometry(c2, 28, 0.0085, 8, false),
+        new THREE.TubeGeometry(c3, 24, 0.007, 8, false),
+      ],
     };
   }, []);
 
@@ -689,63 +736,26 @@ const CyberLandChapter3D: React.FC<{
     const p = scrollRef.current;
     const w = chapterWeight(p, 0.35, 0.88, 1.48, 1.92);
 
-    const activePins = w > 0.72;
-    if (activePins !== showPinsRef.current) {
-      showPinsRef.current = activePins;
-      setShowPins(activePins);
-    }
-
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.2, 0, w), 0);
-      const sc = THREE.MathUtils.lerp(0.68, 1.0, w);
+      rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.1, 0.05, w), 0);
+      const sc = THREE.MathUtils.lerp(0.72, 1.0, w);
       rootRef.current.scale.set(sc, sc, sc);
     }
 
     if (groupRef.current) {
       groupRef.current.rotation.y = cyberFocusKey
         ? THREE.MathUtils.lerp(groupRef.current.rotation.y, 0, 0.08)
-        : Math.sin(t * 0.22) * 0.08 + pointerRef.current.x * 0.06;
+        : Math.sin(t * 0.22) * 0.07 + pointerRef.current.x * 0.065;
     }
-    if (orbitRingRef.current) orbitRingRef.current.rotation.z = t * 0.32;
-    if (outerRingRef.current) {
-      outerRingRef.current.rotation.z = -t * 0.18;
-      outerRingRef.current.rotation.x = Math.PI / 2.2 + Math.sin(t * 0.4) * 0.08;
-    }
-    if (radarDishRef.current) radarDishRef.current.rotation.y = t * 0.85;
-
-    if (waterfallMatRef.current) {
-      waterfallMatRef.current.uniforms.uTime.value = t;
-    }
-
-    if (patrolDroneRef.current) {
-      const ang = t * 0.55;
-      patrolDroneRef.current.position.set(Math.cos(ang) * 3.1, 1.55 + Math.sin(t * 1.9) * 0.18, Math.sin(ang) * 3.1);
-      patrolDroneRef.current.rotation.y = -ang;
-    }
-
-    if (sentinelBotRef.current) {
-      sentinelBotRef.current.position.y = 1.18 + Math.sin(t * 2.1) * 0.12;
-      sentinelBotRef.current.rotation.y = THREE.MathUtils.lerp(
-        sentinelBotRef.current.rotation.y,
-        -0.25 + pointerRef.current.x * 0.55,
-        0.1
-      );
-      sentinelBotRef.current.rotation.x = THREE.MathUtils.lerp(
-        sentinelBotRef.current.rotation.x,
-        -pointerRef.current.y * 0.32,
-        0.1
-      );
-    }
-    if (sentinelHeadRef.current) {
-      sentinelHeadRef.current.rotation.z = Math.sin(t * 1.4) * 0.08;
-      sentinelHeadRef.current.rotation.y = pointerRef.current.x * 0.25;
-    }
+    if (orbitRingRef.current) orbitRingRef.current.rotation.z = t * 0.24;
+    if (outerRingRef.current) outerRingRef.current.rotation.z = -t * 0.14;
+    if (radarDishRef.current) radarDishRef.current.rotation.y = Math.sin(t * 0.55) * 0.65;
 
     packetOrbsRef.current.forEach((orb, idx) => {
       if (!orb) return;
       const curve = curves[idx % curves.length];
-      const u = (t * 0.48 + idx * 0.35) % 1;
+      const u = (t * 0.42 + idx * 0.33) % 1;
       orb.position.copy(curve.getPointAt(u));
     });
   });
@@ -757,368 +767,218 @@ const CyberLandChapter3D: React.FC<{
 
   return (
     <group ref={rootRef}>
-      <ambientLight intensity={isDark ? 1.15 : 1.35} />
-      <directionalLight position={[6, 10, 6]} intensity={isDark ? 1.75 : 1.7} color="#fff7eb" />
-      <pointLight position={[-3.5, 4.2, 3.2]} intensity={2.8} color={GOLD_LIGHT} distance={16} />
-      <pointLight position={[3.2, 2.4, -2.2]} intensity={1.8} color={CYBER_ACCENT} distance={12} />
+      <ambientLight intensity={isDark ? 1.1 : 1.3} />
+      <directionalLight position={[6, 10, 6]} intensity={1.75} color="#fff7eb" />
+      <pointLight position={[-3.2, 4.0, 3.0]} intensity={2.6} color={GOLD_LIGHT} distance={15} />
+      <pointLight position={[3.0, 2.2, -2.0]} intensity={1.7} color={CYBER_ACCENT} distance={12} />
 
-      <Float speed={1.1} rotationIntensity={0.03} floatIntensity={0.2}>
+      <Float speed={1.05} rotationIntensity={0.025} floatIntensity={0.18}>
         <group ref={groupRef} position={[0, -0.35, 0]}>
-          {/* Floating Cyber Island Base */}
-          <mesh position={[0, 0, 0]} receiveShadow castShadow>
-            <cylinderGeometry args={[2.95, 2.7, 0.32, 8]} />
-            <meshStandardMaterial color={isDark ? '#1c1612' : '#ded8cc'} roughness={0.58} metalness={0.22} />
+          {/* Boundaryless Orbital Calibration Reticle Rings (no solid platform or floor slab) */}
+          <mesh ref={orbitRingRef} position={[0, 0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[2.95, 0.008, 8, 96]} />
+            <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.28} />
           </mesh>
-          <mesh position={[0, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[2.86, 0.03, 12, 8]} />
-            <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.15} />
-          </mesh>
-          <mesh position={[0, -0.58, 0]}>
-            <coneGeometry args={[2.35, 0.9, 8]} />
-            <meshStandardMaterial color={isDark ? '#15100d' : '#c8c0b2'} roughness={0.85} />
+          <mesh ref={outerRingRef} position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[3.45, 0.006, 8, 108]} />
+            <meshBasicMaterial color={CYBER_ACCENT} transparent opacity={0.18} />
           </mesh>
 
-          {/* Desk & Dual Monitors */}
-          <group position={[0.15, 0.16, -0.05]}>
-            <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
-              <boxGeometry args={[2.45, 0.09, 1.15]} />
-              <meshStandardMaterial color="#241b16" roughness={0.38} metalness={0.35} />
+          {/* Weightless Analyst Desk & Tri-Monitor Kali Workstation */}
+          <group position={[0.14, 0.16, -0.05]}>
+            <mesh position={[0, 0.72, 0]}>
+              <boxGeometry args={[2.55, 0.075, 1.12]} />
+              <meshPhysicalMaterial color="#181310" roughness={0.28} metalness={0.55} clearcoat={0.7} />
             </mesh>
-            <mesh position={[0, 0.72, 0.58]}>
-              <boxGeometry args={[2.4, 0.025, 0.02]} />
-              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.2} />
+            <mesh position={[0, 0.72, 0.565]}>
+              <boxGeometry args={[2.5, 0.018, 0.015]} />
+              <meshBasicMaterial color={GOLD} />
             </mesh>
             {[
-              [-1.08, 0.36, -0.45],
-              [1.08, 0.36, -0.45],
-              [-1.08, 0.36, 0.45],
-              [1.08, 0.36, 0.45],
+              [-1.12, 0.38, -0.44],
+              [1.12, 0.38, -0.44],
+              [-1.12, 0.38, 0.44],
+              [1.12, 0.38, 0.44],
             ].map(([x, y, z], idx) => (
-              <mesh key={idx} position={[x, y, z]} castShadow>
-                <boxGeometry args={[0.08, 0.72, 0.08]} />
-                <meshStandardMaterial color="#171310" metalness={0.6} roughness={0.3} />
+              <mesh key={idx} position={[x, y, z]}>
+                <boxGeometry args={[0.06, 0.68, 0.06]} />
+                <meshStandardMaterial color="#120f0d" metalness={0.7} roughness={0.28} />
               </mesh>
             ))}
 
-            {/* Left Monitor (Kali Hyprland) */}
-            <group position={[-0.28, 1.24, -0.25]} onClick={() => pick('desk', 'Kali Linux (Hyprland) + Dual-Boot Workstation')}>
+            {/* Vertical Left Analyst Telemetry Screen (Suricata / Volatility 3) */}
+            <group
+              position={[-0.96, 1.18, -0.02]}
+              rotation={[0, 0.42, 0]}
+              onClick={() => pick('logs', 'Suricata EVE JSON & Volatility 3 Log Triage')}
+            >
+              <mesh position={[0, -0.34, -0.04]}>
+                <cylinderGeometry args={[0.032, 0.045, 0.34, 12]} />
+                <meshStandardMaterial color="#3c322b" metalness={0.75} roughness={0.2} />
+              </mesh>
+              <mesh>
+                <boxGeometry args={[0.58, 0.86, 0.042]} />
+                <meshStandardMaterial color="#14110f" roughness={0.28} metalness={0.65} />
+              </mesh>
+              <mesh position={[0, 0, 0.024]}>
+                <planeGeometry args={[0.52, 0.78]} />
+                <meshBasicMaterial map={logScreenTex} />
+              </mesh>
+            </group>
+
+            {/* Primary Center Monitor (Kali Hyprland Workspace) */}
+            <group
+              position={[-0.14, 1.24, -0.26]}
+              onClick={() => pick('desk', 'Kali Linux (Hyprland) + Dual-Boot Workstation')}
+            >
               <mesh position={[0, -0.32, -0.05]}>
-                <cylinderGeometry args={[0.05, 0.07, 0.38, 12]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.7} roughness={0.2} />
+                <cylinderGeometry args={[0.045, 0.065, 0.38, 12]} />
+                <meshStandardMaterial color="#3c322b" metalness={0.75} roughness={0.2} />
               </mesh>
               <mesh position={[0, -0.48, 0]}>
-                <boxGeometry args={[0.42, 0.03, 0.24]} />
-                <meshStandardMaterial color="#241b16" metalness={0.7} roughness={0.2} />
+                <boxGeometry args={[0.4, 0.025, 0.22]} />
+                <meshStandardMaterial color="#1f1713" metalness={0.7} roughness={0.2} />
               </mesh>
-              <mesh castShadow>
-                <boxGeometry args={[1.42, 0.84, 0.06]} />
-                <meshStandardMaterial color="#171310" roughness={0.3} metalness={0.6} />
+              <mesh>
+                <boxGeometry args={[1.38, 0.82, 0.05]} />
+                <meshStandardMaterial color="#14110f" roughness={0.28} metalness={0.65} />
               </mesh>
-              <mesh position={[0, 0, 0.035]}>
-                <planeGeometry args={[1.34, 0.76]} />
+              <mesh position={[0, 0, 0.028]}>
+                <planeGeometry args={[1.3, 0.74]} />
                 <meshBasicMaterial map={leftScreenTex} />
               </mesh>
             </group>
 
             {/* Right Monitor (SOC SIEM Radar) */}
             <group
-              position={[0.76, 1.18, -0.12]}
-              rotation={[0, -0.38, 0]}
+              position={[0.78, 1.18, -0.1]}
+              rotation={[0, -0.42, 0]}
               onClick={() => pick('radar', 'SOC SIEM Detection & Wazuh Alert Radar')}
             >
               <mesh position={[0, -0.3, -0.04]}>
-                <cylinderGeometry args={[0.04, 0.055, 0.34, 12]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.7} roughness={0.2} />
+                <cylinderGeometry args={[0.036, 0.05, 0.34, 12]} />
+                <meshStandardMaterial color="#3c322b" metalness={0.75} roughness={0.2} />
               </mesh>
-              <mesh castShadow>
-                <boxGeometry args={[0.84, 0.68, 0.05]} />
-                <meshStandardMaterial color="#171310" roughness={0.3} metalness={0.6} />
+              <mesh>
+                <boxGeometry args={[0.84, 0.68, 0.045]} />
+                <meshStandardMaterial color="#14110f" roughness={0.28} metalness={0.65} />
               </mesh>
-              <mesh position={[0, 0, 0.03]}>
+              <mesh position={[0, 0, 0.026]}>
                 <planeGeometry args={[0.77, 0.61]} />
                 <meshBasicMaterial map={rightScreenTex} />
               </mesh>
             </group>
 
-            <mesh position={[-0.18, 0.78, 0.24]} rotation={[0.04, 0, 0]} castShadow>
-              <boxGeometry args={[0.72, 0.035, 0.24]} />
-              <meshStandardMaterial color="#171310" roughness={0.4} />
+            {/* Mechanical Keyboard & Mouse */}
+            <mesh position={[-0.14, 0.775, 0.24]} rotation={[0.04, 0, 0]}>
+              <boxGeometry args={[0.7, 0.03, 0.23]} />
+              <meshStandardMaterial color="#14110f" roughness={0.35} />
             </mesh>
-            <mesh position={[-0.18, 0.8, 0.24]} rotation={[0.04, 0, 0]}>
-              <boxGeometry args={[0.66, 0.015, 0.19]} />
-              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.6} />
+            <mesh position={[-0.14, 0.795, 0.24]} rotation={[0.04, 0, 0]}>
+              <boxGeometry args={[0.64, 0.012, 0.18]} />
+              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.45} />
             </mesh>
-            <mesh position={[0.38, 0.785, 0.25]} castShadow>
-              <boxGeometry args={[0.11, 0.04, 0.17]} />
-              <meshStandardMaterial color="#241b16" roughness={0.3} />
+            <mesh position={[0.38, 0.78, 0.25]}>
+              <boxGeometry args={[0.1, 0.035, 0.16]} />
+              <meshStandardMaterial color="#1f1713" roughness={0.28} />
             </mesh>
 
-            <group position={[-0.9, 0.86, 0.2]}>
-              <mesh castShadow>
-                <cylinderGeometry args={[0.075, 0.068, 0.17, 16]} />
-                <meshStandardMaterial color="#f7f4ed" roughness={0.25} />
+            {/* Ergonomic Analyst Chair */}
+            <group position={[-0.14, 0.04, 0.96]}>
+              <mesh position={[0, 0.32, 0]}>
+                <cylinderGeometry args={[0.035, 0.035, 0.32, 10]} />
+                <meshStandardMaterial color="#3c322b" metalness={0.75} />
               </mesh>
-              <mesh position={[0, 0.075, 0]}>
-                <cylinderGeometry args={[0.062, 0.062, 0.02, 16]} />
-                <meshStandardMaterial color="#451a03" roughness={0.2} />
+              <mesh position={[0, 0.08, 0]}>
+                <cylinderGeometry args={[0.28, 0.28, 0.04, 5]} />
+                <meshStandardMaterial color="#1f1713" metalness={0.65} />
               </mesh>
-            </group>
-
-            <group position={[-0.15, 0, 0.98]}>
-              <mesh position={[0, 0.34, 0]}>
-                <cylinderGeometry args={[0.04, 0.04, 0.34, 10]} />
-                <meshStandardMaterial color="#3c322b" metalness={0.7} />
+              <mesh position={[0, 0.5, 0]}>
+                <boxGeometry args={[0.54, 0.08, 0.5]} />
+                <meshStandardMaterial color="#14110f" roughness={0.45} />
               </mesh>
-              <mesh position={[0, 0.06, 0]}>
-                <cylinderGeometry args={[0.32, 0.32, 0.05, 5]} />
-                <meshStandardMaterial color="#241b16" metalness={0.6} />
+              <mesh position={[0, 0.9, 0.21]} rotation={[-0.1, 0, 0]}>
+                <boxGeometry args={[0.5, 0.74, 0.08]} />
+                <meshStandardMaterial color="#14110f" roughness={0.45} />
               </mesh>
-              <mesh position={[0, 0.52, 0]} castShadow>
-                <boxGeometry args={[0.56, 0.09, 0.52]} />
-                <meshStandardMaterial color="#171310" roughness={0.5} />
-              </mesh>
-              <mesh position={[0, 0.92, 0.22]} rotation={[-0.1, 0, 0]} castShadow>
-                <boxGeometry args={[0.52, 0.75, 0.09]} />
-                <meshStandardMaterial color="#171310" roughness={0.5} />
-              </mesh>
-              <mesh position={[0, 0.96, 0.17]} rotation={[-0.1, 0, 0]}>
-                <boxGeometry args={[0.14, 0.52, 0.02]} />
-                <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.8} />
+              <mesh position={[0, 0.94, 0.165]} rotation={[-0.1, 0, 0]}>
+                <boxGeometry args={[0.1, 0.5, 0.015]} />
+                <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.65} />
               </mesh>
             </group>
           </group>
 
-          {/* Lab Server Rack */}
+          {/* Floating Homelab Blade Server Stack */}
           <group
-            position={[-1.78, 0.72, -0.55]}
-            rotation={[0, 0.35, 0]}
+            position={[-1.82, 0.74, -0.58]}
+            rotation={[0, 0.38, 0]}
             onClick={() => pick('server', 'Lab Server Rack: Wazuh / Suricata / PCAP Capture')}
           >
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[0.62, 1.12, 0.56]} />
-              <meshStandardMaterial color="#171310" roughness={0.4} metalness={0.55} />
+            <mesh>
+              <boxGeometry args={[0.58, 1.1, 0.54]} />
+              <meshPhysicalMaterial color="#14110f" roughness={0.3} metalness={0.62} clearcoat={0.5} />
             </mesh>
             {[0.34, 0.12, -0.1, -0.32].map((y, i) => (
-              <group key={i} position={[0, y, 0.285]}>
+              <group key={i} position={[0, y, 0.275]}>
                 <mesh>
-                  <boxGeometry args={[0.5, 0.12, 0.02]} />
-                  <meshStandardMaterial color="#241b16" />
+                  <boxGeometry args={[0.48, 0.11, 0.02]} />
+                  <meshStandardMaterial color="#1f1713" />
                 </mesh>
-                <mesh position={[-0.18, 0, 0.015]}>
-                  <sphereGeometry args={[0.022, 8, 8]} />
+                <mesh position={[-0.17, 0, 0.015]}>
+                  <sphereGeometry args={[0.018, 8, 8]} />
                   <meshStandardMaterial
-                    color={i % 2 === 0 ? '#4ade80' : GOLD}
+                    color={i % 2 === 0 ? '#4ade80' : GOLD_LIGHT}
                     emissive={i % 2 === 0 ? '#4ade80' : GOLD}
-                    emissiveIntensity={1.6}
+                    emissiveIntensity={1.5}
                   />
                 </mesh>
               </group>
             ))}
           </group>
 
-          {/* Spinning Radar Dish */}
+          {/* Suspended Packet Telemetry Dish */}
           <group
             ref={radarDishRef}
-            position={[1.82, 0.45, -0.65]}
+            position={[1.86, 0.52, -0.62]}
             onClick={() => pick('dish', 'Packet & Wireless Recon Telemetry Dish')}
           >
-            <mesh position={[0, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.1, 0.14, 0.58, 12]} />
-              <meshStandardMaterial color="#3c322b" metalness={0.6} />
+            <mesh position={[0, 0, 0]}>
+              <cylinderGeometry args={[0.08, 0.12, 0.54, 12]} />
+              <meshStandardMaterial color="#3c322b" metalness={0.68} />
             </mesh>
-            <mesh position={[0, 0.42, 0.08]} rotation={[0.55, 0, 0]} castShadow>
-              <sphereGeometry args={[0.35, 16, 12, 0, Math.PI * 2, 0, 0.9]} />
-              <meshStandardMaterial color="#241b16" side={THREE.DoubleSide} metalness={0.5} />
+            <mesh position={[0, 0.4, 0.08]} rotation={[0.55, 0, 0]}>
+              <sphereGeometry args={[0.34, 18, 12, 0, Math.PI * 2, 0, 0.9]} />
+              <meshStandardMaterial color="#1f1713" side={THREE.DoubleSide} metalness={0.55} />
             </mesh>
-            <mesh position={[0, 0.52, 0.2]}>
-              <sphereGeometry args={[0.055, 12, 12]} />
-              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.8} />
-            </mesh>
-          </group>
-
-          {/* R4X / Rememberall Cursor-Tracking Sentinel Bot */}
-          <group
-            ref={sentinelBotRef}
-            position={[2.05, 1.18, 0.95]}
-            onClick={() => pick('bot', 'R4X / Rememberall Sentinel — Cursor-Tracking SOC Companion')}
-          >
-            <mesh castShadow>
-              <sphereGeometry args={[0.34, 32, 32]} />
-              <meshPhysicalMaterial color="#0d0b10" metalness={0.25} roughness={0.06} clearcoat={1} />
-            </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.342, 0.012, 10, 48]} />
-              <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={1.1} />
-            </mesh>
-            <mesh position={[-0.085, 0.02, 0.315]}>
-              <capsuleGeometry args={[0.032, 0.085, 8, 12]} />
-              <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={2.4} />
-            </mesh>
-            <mesh position={[0.085, 0.02, 0.315]}>
-              <capsuleGeometry args={[0.032, 0.085, 8, 12]} />
-              <meshStandardMaterial color="#ffffff" emissive="#e0f2fe" emissiveIntensity={2.4} />
-            </mesh>
-            <group ref={sentinelHeadRef} position={[0, 0.44, 0]}>
-              <mesh>
-                <sphereGeometry args={[0.16, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-                <meshPhysicalMaterial color="#191418" roughness={0.12} clearcoat={1} />
-              </mesh>
-              <mesh position={[0, 0.19, 0]}>
-                <cylinderGeometry args={[0.008, 0.008, 0.14, 8]} />
-                <meshStandardMaterial color={GOLD_LIGHT} emissive={GOLD} emissiveIntensity={1.4} />
-              </mesh>
-              <mesh position={[0, 0.27, 0]}>
-                <sphereGeometry args={[0.024, 10, 10]} />
-                <meshStandardMaterial color={CYBER_ACCENT} emissive={CYBER_ACCENT} emissiveIntensity={2.2} />
-              </mesh>
-            </group>
-            <mesh position={[0, -0.45, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.16, 0.42, 32]} />
-              <meshBasicMaterial color="#8b5cf6" transparent opacity={0.28} side={THREE.DoubleSide} />
+            <mesh position={[0, 0.5, 0.2]}>
+              <sphereGeometry args={[0.048, 12, 12]} />
+              <meshBasicMaterial color={CYBER_ACCENT} />
             </mesh>
           </group>
 
-          {arcGeos.map((geo, idx) => (
-            <mesh key={idx} geometry={geo}>
-              <meshBasicMaterial color={idx === 0 ? GOLD_LIGHT : CYBER_ACCENT} transparent opacity={0.42} />
+          {/* Illuminated Telemetry Flow Arcs */}
+          {arcGeos.map((geo, i) => (
+            <mesh key={i} geometry={geo}>
+              <meshBasicMaterial
+                color={i === 1 ? CYBER_ACCENT : GOLD_LIGHT}
+                transparent
+                opacity={0.5}
+              />
             </mesh>
           ))}
-          {[0, 1, 2, 3].map((idx) => (
+          {[0, 1, 2, 3, 4].map((idx) => (
             <mesh
               key={idx}
               ref={(el) => {
                 packetOrbsRef.current[idx] = el;
               }}
             >
-              <sphereGeometry args={[0.042, 10, 10]} />
-              <meshStandardMaterial
-                color={idx % 2 === 0 ? GOLD_LIGHT : CYBER_ACCENT}
-                emissive={idx % 2 === 0 ? GOLD : CYBER_ACCENT}
-                emissiveIntensity={2.2}
-              />
+              <sphereGeometry args={[0.04, 10, 10]} />
+              <meshBasicMaterial color={idx % 2 === 0 ? GOLD_LIGHT : CYBER_ACCENT} />
             </mesh>
           ))}
-
-          <mesh ref={orbitRingRef} position={[0, -0.18, 0]} rotation={[Math.PI / 2.15, 0.14, 0]}>
-            <torusGeometry args={[3.45, 0.018, 16, 80]} />
-            <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.8} roughness={0.2} metalness={0.9} />
-          </mesh>
-          <mesh ref={outerRingRef} position={[0, -0.34, 0]} rotation={[Math.PI / 2.08, -0.18, 0]}>
-            <torusGeometry args={[3.9, 0.011, 16, 90]} />
-            <meshStandardMaterial color={GOLD_LIGHT} roughness={0.25} metalness={0.85} />
-          </mesh>
-
-          {/* Surreal Levitating Sub-Island Shards */}
-          {[
-            [-2.95, -0.68, 1.35, 0.24],
-            [2.88, -0.82, -1.25, 0.28],
-            [-2.25, -1.05, -1.85, 0.2],
-            [2.4, -0.62, 1.65, 0.22],
-          ].map(([sx, sy, sz, sr], idx) => (
-            <group key={idx} position={[sx, sy, sz]}>
-              <mesh rotation={[0.3 * idx, 0.6 * idx, 0.2]}>
-                <octahedronGeometry args={[sr, 0]} />
-                <meshStandardMaterial color={isDark ? '#1c1612' : '#cfc7b9'} roughness={0.5} metalness={0.35} />
-              </mesh>
-              <mesh position={[0, sr * 0.9, 0]}>
-                <octahedronGeometry args={[sr * 0.28, 0]} />
-                <meshStandardMaterial color={idx % 2 === 0 ? GOLD : CYBER_ACCENT} emissive={idx % 2 === 0 ? GOLD : CYBER_ACCENT} emissiveIntensity={1.6} />
-              </mesh>
-            </group>
-          ))}
-
-          {/* Cascading Cyber Telemetry Waterfall off Island Abyss */}
-          <points geometry={waterfallGeo}>
-            <shaderMaterial
-              ref={waterfallMatRef}
-              transparent
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              uniforms={{ uTime: { value: 0 } }}
-              vertexShader={`
-                uniform float uTime;
-                attribute float aSeed;
-                varying float vAlpha;
-                void main() {
-                  vec3 pos = position;
-                  float fall = fract(uTime * 0.42 + aSeed);
-                  pos.y -= fall * 3.1;
-                  pos.x += sin(fall * 4.0 + aSeed * 6.28) * 0.14;
-                  vAlpha = sin(fall * 3.14159) * 0.85;
-                  vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-                  gl_Position = projectionMatrix * mv;
-                  gl_PointSize = clamp(24.0 / -mv.z, 2.0, 5.5);
-                }
-              `}
-              fragmentShader={`
-                varying float vAlpha;
-                void main() {
-                  float d = length(gl_PointCoord - vec2(0.5));
-                  if (d > 0.5) discard;
-                  vec3 col = mix(vec3(0.22, 0.74, 0.97), vec3(0.87, 0.78, 0.62), vAlpha);
-                  gl_FragColor = vec4(col, smoothstep(0.5, 0.08, d) * vAlpha);
-                }
-              `}
-            />
-          </points>
-
-          {/* Orbiting Mini Patrol Drone */}
-          <group ref={patrolDroneRef}>
-            <mesh>
-              <octahedronGeometry args={[0.11, 0]} />
-              <meshStandardMaterial color="#181310" metalness={0.8} roughness={0.2} />
-            </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.19, 0.012, 8, 24]} />
-              <meshBasicMaterial color={CYBER_ACCENT} />
-            </mesh>
-          </group>
-
-          {/* Evelyn Hsiao my-3d-resume World-Space Click-to-Fly Object Pins */}
-          {showPins && (
-            <>
-              <Html position={[-0.15, 2.0, -0.25]} center distanceFactor={11}>
-                <button
-                  type="button"
-                  className={`scene-pin-pill ${cyberFocusKey === 'desk' ? 'is-focused' : ''}`}
-                  onClick={() => pick('desk', 'Kali Linux (Hyprland) + Dual-Boot Workstation')}
-                >
-                  💻 Kali Desk
-                </button>
-              </Html>
-              <Html position={[0.92, 1.88, -0.1]} center distanceFactor={11}>
-                <button
-                  type="button"
-                  className={`scene-pin-pill ${cyberFocusKey === 'radar' ? 'is-focused' : ''}`}
-                  onClick={() => pick('radar', 'SOC SIEM Detection & Wazuh Radar')}
-                >
-                  🖥️ SIEM Radar
-                </button>
-              </Html>
-              <Html position={[-1.78, 1.65, -0.55]} center distanceFactor={11}>
-                <button
-                  type="button"
-                  className={`scene-pin-pill ${cyberFocusKey === 'server' ? 'is-focused' : ''}`}
-                  onClick={() => pick('server', 'Lab Server Rack: Wazuh / Suricata')}
-                >
-                  🗄️ Lab Server
-                </button>
-              </Html>
-              <Html position={[2.05, 2.02, 0.95]} center distanceFactor={11}>
-                <button
-                  type="button"
-                  className={`scene-pin-pill ${cyberFocusKey === 'bot' ? 'is-focused' : ''}`}
-                  onClick={() => pick('bot', 'R4X Sentinel Companion Bot')}
-                >
-                  🤖 R4X Bot
-                </button>
-              </Html>
-            </>
-          )}
         </group>
       </Float>
-
-      <ContactShadows position={[0, -2.1, 0]} opacity={isDark ? 0.35 : 0.18} scale={11} blur={2.4} far={5} />
     </group>
   );
 };
@@ -1435,10 +1295,10 @@ const LabsParticleSphereChapter3D: React.FC<{
 
   const cardPositions: Array<[number, number, number]> = useMemo(
     () => [
-      [-1.18, 1.04, 0.36],
-      [1.14, 0.96, 0.28],
-      [-1.15, -0.98, 0.42],
-      [1.16, -1.0, 0.32],
+      [-1.36, 1.06, 0.34],
+      [1.34, 1.0, 0.28],
+      [-1.34, -1.04, 0.38],
+      [1.36, -1.04, 0.3],
     ],
     []
   );
@@ -1709,7 +1569,7 @@ const LabsParticleSphereChapter3D: React.FC<{
         </mesh>
       ))}
 
-      {/* 4 Clickable 3D Floating Project Tablets */}
+      {/* 4 Clickable Frameless Floating Project Nodes */}
       {LAB_PROJECTS.slice(0, 4).map((lab, idx) => (
         <group
           key={lab.id}
@@ -1723,23 +1583,12 @@ const LabsParticleSphereChapter3D: React.FC<{
             onOpenLab(lab);
           }}
         >
-          <mesh>
-            <boxGeometry args={[1.05, 0.62, 0.05]} />
-            <meshPhysicalMaterial
-              color="#1b1512"
-              roughness={0.18}
-              metalness={0.4}
-              clearcoat={1}
-              transparent
-              opacity={0.88}
-            />
-          </mesh>
-          <mesh position={[0, 0.31, 0]}>
-            <boxGeometry args={[1.05, 0.02, 0.06]} />
-            <meshBasicMaterial color={idx % 2 === 0 ? GOLD : CYBER_ACCENT} />
+          <mesh position={[0, 0.26, 0.01]}>
+            <boxGeometry args={[0.96, 0.012, 0.01]} />
+            <meshBasicMaterial color={idx % 2 === 0 ? GOLD_LIGHT : CYBER_ACCENT} transparent opacity={0.82} />
           </mesh>
           {showCards && (
-            <Html position={[0, 0, 0.05]} center distanceFactor={9}>
+            <Html position={[0, 0, 0.03]} center distanceFactor={9.2}>
               <button
                 type="button"
                 className="card-3d-label"
@@ -1770,6 +1619,7 @@ const ContactObservatoryChapter3D: React.FC<{
 }> = ({ scrollRef, pointerRef, robotGait, onCycleRobotGait }) => {
   const rootRef = useRef<THREE.Group>(null);
   const walkerWorldRef = useRef<THREE.Group>(null);
+  const fluidDeckMatRef = useRef<THREE.ShaderMaterial>(null);
   const gridMatRef = useRef<THREE.ShaderMaterial>(null);
   const wireOceanMatRef = useRef<THREE.ShaderMaterial>(null);
   const eclipseMatRef = useRef<THREE.ShaderMaterial>(null);
@@ -1779,18 +1629,18 @@ const ContactObservatoryChapter3D: React.FC<{
   const archMatsRef = useRef<Array<Array<{ mat: THREE.Material; baseOpacity: number }>>>([]);
   const pulseRingRef = useRef<THREE.Mesh>(null);
   const travelRef = useRef(0);
-  const speedRef = useRef(1.78);
+  const speedRef = useRef(1.85);
 
   const gridGeo = useMemo(() => {
     const colsX = 32;
-    const colsZ = 44;
+    const colsZ = 48;
     const pos = new Float32Array(colsX * colsZ * 3);
     let ptr = 0;
     for (let x = 0; x < colsX; x++) {
       for (let z = 0; z < colsZ; z++) {
-        pos[ptr++] = (x / (colsX - 1) - 0.5) * 26.0;
+        pos[ptr++] = (x / (colsX - 1) - 0.5) * 28.0;
         pos[ptr++] = -0.86;
-        pos[ptr++] = -28.0 + (z / (colsZ - 1)) * 34.0;
+        pos[ptr++] = -34.0 + (z / (colsZ - 1)) * 42.0;
       }
     }
     const g = new THREE.BufferGeometry();
@@ -1807,10 +1657,9 @@ const ContactObservatoryChapter3D: React.FC<{
     []
   );
 
-  const ribCount = 28;
-  const archCount = 10;
+  const ribCount = 34;
+  const archCount = 14;
 
-  // Cache arch materials once on mount so opacity fades seamlessly in horizon mist without scale-popping
   useEffect(() => {
     archMatsRef.current = archRefs.current.map((grp) => {
       if (!grp) return [];
@@ -1838,8 +1687,8 @@ const ContactObservatoryChapter3D: React.FC<{
     const w = THREE.MathUtils.smoothstep(p, 4.5, 4.92);
 
     const targetSpeed =
-      robotGait === 'Run' ? 3.1 : robotGait === 'Walk' ? 1.82 : robotGait === 'Jump' ? 0.95 : 0;
-    speedRef.current = THREE.MathUtils.lerp(speedRef.current, targetSpeed, 0.09);
+      robotGait === 'Run' ? 4.85 : robotGait === 'Walk' ? 1.85 : robotGait === 'Jump' ? 1.05 : 0;
+    speedRef.current = THREE.MathUtils.lerp(speedRef.current, targetSpeed, 0.11);
 
     if (w > 0.02) {
       travelRef.current += dt * speedRef.current;
@@ -1847,16 +1696,30 @@ const ContactObservatoryChapter3D: React.FC<{
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.55, 1.0, w);
+      const sc = THREE.MathUtils.lerp(0.58, 1.0, w);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(1.75, -0.18, 0);
+      rootRef.current.position.set(1.68, -0.18, 0);
     }
 
+    // Full-world look-around gaze sweep exclusively in Observatory realm
     if (walkerWorldRef.current) {
-      walkerWorldRef.current.rotation.y = -0.36 + pointerRef.current.x * 0.14;
-      walkerWorldRef.current.rotation.x = 0.04 + pointerRef.current.y * 0.045;
+      walkerWorldRef.current.rotation.y = THREE.MathUtils.lerp(
+        walkerWorldRef.current.rotation.y,
+        -0.22 + pointerRef.current.x * 0.24,
+        0.08
+      );
+      walkerWorldRef.current.rotation.x = THREE.MathUtils.lerp(
+        walkerWorldRef.current.rotation.x,
+        0.02 + pointerRef.current.y * 0.1,
+        0.08
+      );
     }
 
+    if (fluidDeckMatRef.current) {
+      fluidDeckMatRef.current.uniforms.uTime.value = t;
+      fluidDeckMatRef.current.uniforms.uTravel.value = travelRef.current;
+      fluidDeckMatRef.current.uniforms.uMouse.value.set(pointerRef.current.x, pointerRef.current.y);
+    }
     if (gridMatRef.current) {
       gridMatRef.current.uniforms.uTime.value = t;
       gridMatRef.current.uniforms.uTravel.value = travelRef.current;
@@ -1873,31 +1736,30 @@ const ContactObservatoryChapter3D: React.FC<{
       eclipseRingRef.current.rotation.z = t * 0.14;
     }
 
-    // 28 walkway crossties continuously cycling from deep horizon (-30) through foreground (+8)
-    const ribSpan = 38.0;
-    const ribMin = -30.0;
+    // 34 walkway pulse ribs continuously scrolling from horizon (-36) behind camera (+9)
+    const ribSpan = 45.0;
+    const ribMin = -36.0;
     ribRefs.current.forEach((rib, idx) => {
       if (!rib) return;
       const baseZ = (idx / ribCount) * ribSpan;
       const wrappedZ = ((((baseZ - travelRef.current) % ribSpan) + ribSpan) % ribSpan) + ribMin;
       rib.position.z = wrappedZ;
-      const farFade = THREE.MathUtils.smoothstep(wrappedZ, -30.0, -17.0);
-      const nearFade = THREE.MathUtils.smoothstep(8.0, 2.2, wrappedZ);
-      (rib.material as THREE.MeshBasicMaterial).opacity = farFade * nearFade * 0.44;
+      const farFade = THREE.MathUtils.smoothstep(wrappedZ, -36.0, -21.0);
+      (rib.material as THREE.MeshBasicMaterial).opacity = farFade * 0.36;
     });
 
-    // 10 constant-scale horizon portals emerging out of distant haze (-31.5 -> -21.0) and dissolving cleanly behind Robo Spidey (-5.4 -> -2.0)
-    const aSpan = 29.5;
-    const zMin = -31.5;
+    // 14 architectural colonnade arches pre-existing from deep horizon haze (-41) to behind the camera (+8.0)
+    // Wrapping at +8.0 (behind camera.z = 6.25) ensures arches NEVER dissolve or spawn in front of Robo Spidey.
+    const aSpan = 49.0;
+    const zMin = -41.0;
     archRefs.current.forEach((arch, idx) => {
       if (!arch) return;
       const baseZ = (idx / archCount) * aSpan;
       const wrappedZ = ((((baseZ - travelRef.current) % aSpan) + aSpan) % aSpan) + zMin;
       arch.position.set(0, -0.84, wrappedZ);
 
-      const backFade = THREE.MathUtils.smoothstep(wrappedZ, zMin, zMin + 9.5);
-      const frontFade = THREE.MathUtils.smoothstep(-2.0, -5.4, wrappedZ);
-      const visAlpha = backFade * frontFade;
+      const backFade = THREE.MathUtils.smoothstep(wrappedZ, zMin, -25.0);
+      const visAlpha = backFade;
 
       arch.visible = visAlpha > 0.01;
       const list = archMatsRef.current[idx];
@@ -1913,7 +1775,7 @@ const ContactObservatoryChapter3D: React.FC<{
       const activeScale = speedRef.current > 0.1 ? 0.45 + cycle * 0.95 : 0.65;
       pulseRingRef.current.scale.setScalar(activeScale);
       (pulseRingRef.current.material as THREE.MeshBasicMaterial).opacity =
-        speedRef.current > 0.1 ? (1 - cycle) * 0.36 : 0.14;
+        speedRef.current > 0.1 ? (1 - cycle) * 0.38 : 0.14;
     }
   });
 
@@ -1926,9 +1788,9 @@ const ContactObservatoryChapter3D: React.FC<{
 
       <group ref={walkerWorldRef}>
         {/* Deep Horizon Eclipse Sun anchored far behind all terrain & arches */}
-        <group position={[0, 3.05, -34]}>
+        <group position={[0, 3.35, -39]}>
           <mesh>
-            <planeGeometry args={[15.5, 15.5]} />
+            <planeGeometry args={[17.0, 17.0]} />
             <shaderMaterial
               ref={eclipseMatRef}
               transparent
@@ -1961,14 +1823,84 @@ const ContactObservatoryChapter3D: React.FC<{
             />
           </mesh>
           <mesh ref={eclipseRingRef}>
-            <torusGeometry args={[4.05, 0.036, 12, 96]} />
+            <torusGeometry args={[4.4, 0.036, 12, 96]} />
             <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.34} />
           </mesh>
         </group>
 
-        {/* Seamless 54x54m Endless Scrolling Wireframe Terrain Sea (no visible edges) */}
-        <mesh position={[0, -0.92, -12]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[54, 54, 72, 72]} />
+        {/* Continuous Undulating Fluid Cybernetic Obsidian Walkway beneath Robo Spidey */}
+        <mesh position={[0, -0.84, -14]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[2.7, 56, 36, 112]} />
+          <shaderMaterial
+            ref={fluidDeckMatRef}
+            transparent
+            depthWrite={false}
+            uniforms={{
+              uTime: { value: 0 },
+              uTravel: { value: 0 },
+              uMouse: { value: new THREE.Vector2(0, 0) },
+            }}
+            vertexShader={`
+              uniform float uTime;
+              uniform float uTravel;
+              uniform vec2 uMouse;
+              varying float vWave;
+              varying float vEdge;
+              varying float vWorldZ;
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                vec3 pos = position;
+                vec4 wp = modelMatrix * vec4(pos, 1.0);
+                float wz = wp.z;
+                vWorldZ = wz;
+
+                float lateral = abs(pos.x) / 1.35;
+                vEdge = lateral;
+                float flow = wz + uTravel;
+                float swell = sin(flow * 1.35 + pos.x * 2.4) * 0.042 + cos(flow * 0.65 - uTime * 1.1) * 0.024;
+                float ripple = sin(length(vec2(pos.x * 0.8, wz) - uMouse * 1.5) * 4.2 - uTime * 3.0) * 0.018;
+                float heightMod = (swell + ripple) * smoothstep(0.12, 0.95, lateral);
+                pos.z += heightMod;
+                vWave = swell + ripple;
+
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+              }
+            `}
+            fragmentShader={`
+              uniform float uTravel;
+              varying float vWave;
+              varying float vEdge;
+              varying float vWorldZ;
+              varying vec2 vUv;
+              void main() {
+                float horizonFade = smoothstep(-39.0, -21.0, vWorldZ);
+                float sideMask = smoothstep(1.0, 0.62, vEdge);
+
+                float wzFlow = vWorldZ + uTravel;
+                float veins = smoothstep(0.06, 0.0, abs(fract(wzFlow * 0.55) - 0.5));
+                float microGrid = smoothstep(0.035, 0.0, abs(fract((vUv.x - 0.5) * 8.0) - 0.5));
+                float crest = smoothstep(0.01, 0.06, vWave);
+
+                vec3 obsidian = vec3(0.055, 0.045, 0.042);
+                vec3 warmBronze = vec3(0.82, 0.64, 0.34);
+                vec3 cyberCyan = vec3(0.22, 0.74, 0.97);
+
+                vec3 col = mix(obsidian, warmBronze * 0.38, crest * 0.75);
+                col += warmBronze * veins * 0.42;
+                col += mix(warmBronze, cyberCyan, vEdge) * microGrid * 0.18;
+                col += cyberCyan * smoothstep(0.58, 0.92, vEdge) * 0.28;
+
+                float alpha = horizonFade * sideMask * 0.92;
+                gl_FragColor = vec4(col, alpha);
+              }
+            `}
+          />
+        </mesh>
+
+        {/* Seamless 58x58m Endless Scrolling Wireframe Terrain Sea (no visible edges) */}
+        <mesh position={[0, -0.92, -13]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[58, 58, 76, 76]} />
           <shaderMaterial
             ref={wireOceanMatRef}
             wireframe
@@ -1982,14 +1914,14 @@ const ContactObservatoryChapter3D: React.FC<{
               void main() {
                 vec3 pos = position;
                 float worldZ = pos.y - uTravel;
-                float corridor = smoothstep(1.15, 3.2, abs(pos.x));
-                float ridge = sin(pos.x * 0.85) * cos(worldZ * 0.65) * 0.68 + sin(pos.x * 0.38 - worldZ * 0.35) * 0.42;
+                float corridor = smoothstep(1.22, 3.4, abs(pos.x));
+                float ridge = sin(pos.x * 0.85) * cos(worldZ * 0.65) * 0.72 + sin(pos.x * 0.38 - worldZ * 0.35) * 0.44;
                 pos.z += ridge * corridor;
 
-                float planeZ = -pos.y - 12.0;
-                float backFade = smoothstep(-35.0, -16.0, planeZ);
-                float frontFade = smoothstep(10.5, 2.5, planeZ);
-                float sideFade = smoothstep(24.0, 6.5, abs(pos.x));
+                float planeZ = -pos.y - 13.0;
+                float backFade = smoothstep(-39.0, -18.0, planeZ);
+                float frontFade = smoothstep(13.0, 4.0, planeZ);
+                float sideFade = smoothstep(26.0, 7.0, abs(pos.x));
                 vMask = corridor * backFade * frontFade * sideFade;
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
               }
@@ -2018,22 +1950,22 @@ const ContactObservatoryChapter3D: React.FC<{
               varying float vFade;
               void main() {
                 vec3 pos = position;
-                float span = 34.0;
-                float zMin = -28.0;
+                float span = 42.0;
+                float zMin = -34.0;
                 float wz = mod(pos.z - uTravel - zMin, span) + zMin;
                 pos.z = wz;
 
-                float pathMask = smoothstep(1.0, 2.8, abs(pos.x));
+                float pathMask = smoothstep(1.1, 3.0, abs(pos.x));
                 float worldCoordZ = wz + uTravel;
-                float dune = sin(pos.x * 0.85) * cos(worldCoordZ * 0.65) * 0.58 * pathMask;
-                float d = length(vec2(pos.x, wz) - uMouse * 2.4);
-                float ripple = exp(-d * 0.5) * 0.32;
+                float dune = sin(pos.x * 0.85) * cos(worldCoordZ * 0.65) * 0.62 * pathMask;
+                float d = length(vec2(pos.x, wz) - uMouse * 2.8);
+                float ripple = exp(-d * 0.45) * 0.36;
 
                 pos.y += dune + ripple;
                 vHeight = dune + ripple;
-                float backFade = smoothstep(-28.0, -14.0, wz);
-                float frontFade = smoothstep(6.0, 1.5, wz);
-                float sideFade = smoothstep(12.5, 3.8, abs(pos.x));
+                float backFade = smoothstep(-34.0, -17.0, wz);
+                float frontFade = smoothstep(8.0, 2.5, wz);
+                float sideFade = smoothstep(13.5, 4.0, abs(pos.x));
                 vFade = backFade * frontFade * sideFade;
 
                 vec4 mv = modelViewMatrix * vec4(pos, 1.0);
@@ -2057,10 +1989,10 @@ const ContactObservatoryChapter3D: React.FC<{
           />
         </points>
 
-        {/* Continuous 40m Horizon-Faded Runway Guide Rails */}
-        {[-0.95, 0.95].map((rx) => (
-          <mesh key={rx} position={[rx, -0.82, -11]}>
-            <boxGeometry args={[0.026, 0.014, 40.0]} />
+        {/* Continuous 48m Horizon-Faded Runway Guide Rails */}
+        {[-1.12, 1.12].map((rx) => (
+          <mesh key={rx} position={[rx, -0.81, -13]}>
+            <boxGeometry args={[0.022, 0.012, 48.0]} />
             <shaderMaterial
               transparent
               depthWrite={false}
@@ -2075,30 +2007,29 @@ const ContactObservatoryChapter3D: React.FC<{
               fragmentShader={`
                 varying float vWorldZ;
                 void main() {
-                  float backFade = smoothstep(-30.0, -16.0, vWorldZ);
-                  float frontFade = smoothstep(8.2, 2.2, vWorldZ);
-                  gl_FragColor = vec4(0.87, 0.78, 0.62, backFade * frontFade * 0.45);
+                  float backFade = smoothstep(-36.0, -18.0, vWorldZ);
+                  gl_FragColor = vec4(0.87, 0.78, 0.62, backFade * 0.42);
                 }
               `}
             />
           </mesh>
         ))}
 
-        {/* 28 Infinite-Scrolling Runway Crossties fading gently into the horizon */}
+        {/* 34 Infinite-Scrolling Walkway Energy Ribs */}
         {Array.from({ length: ribCount }, (_, i) => (
           <mesh
             key={i}
             ref={(el) => {
               ribRefs.current[i] = el;
             }}
-            position={[0, -0.82, 0]}
+            position={[0, -0.81, 0]}
           >
-            <boxGeometry args={[1.88, 0.012, 0.045]} />
-            <meshBasicMaterial color={i % 3 === 0 ? CYBER_ACCENT : GOLD} transparent opacity={0.42} />
+            <boxGeometry args={[2.1, 0.008, 0.036]} />
+            <meshBasicMaterial color={i % 3 === 0 ? CYBER_ACCENT : GOLD} transparent opacity={0.34} />
           </mesh>
         ))}
 
-        {/* 10 Constant-Scale Architectural Horizon Portals fading cleanly out of distance fog */}
+        {/* 14 Constant-Scale Pre-Existing Arches Spanning Beyond the Camera (no popping near Robo Spidey) */}
         {Array.from({ length: archCount }, (_, i) => (
           <group
             key={i}
@@ -2106,21 +2037,21 @@ const ContactObservatoryChapter3D: React.FC<{
               archRefs.current[i] = el;
             }}
           >
-            {[-2.25, 2.25].map((lx) => (
-              <mesh key={lx} position={[lx, 1.68, 0]}>
-                <cylinderGeometry args={[0.048, 0.08, 3.36, 10]} />
+            {[-2.55, 2.55].map((lx) => (
+              <mesh key={lx} position={[lx, 1.98, 0]}>
+                <cylinderGeometry args={[0.048, 0.082, 3.96, 10]} />
                 <meshStandardMaterial color="#18120f" roughness={0.4} metalness={0.6} transparent opacity={0.95} />
               </mesh>
             ))}
-            <mesh position={[0, 3.34, 0]}>
-              <boxGeometry args={[5.1, 0.11, 0.16]} />
+            <mesh position={[0, 3.92, 0]}>
+              <boxGeometry args={[5.75, 0.11, 0.16]} />
               <meshStandardMaterial color="#1f1713" roughness={0.35} metalness={0.65} transparent opacity={0.95} />
             </mesh>
-            <mesh position={[0, 3.16, 0]}>
-              <boxGeometry args={[4.55, 0.028, 0.08]} />
+            <mesh position={[0, 3.74, 0]}>
+              <boxGeometry args={[5.15, 0.026, 0.08]} />
               <meshBasicMaterial color={i % 2 === 0 ? GOLD_LIGHT : CYBER_ACCENT} transparent opacity={0.78} />
             </mesh>
-            <mesh position={[0, 2.86, 0]}>
+            <mesh position={[0, 3.44, 0]}>
               <octahedronGeometry args={[0.095, 0]} />
               <meshStandardMaterial
                 color={i % 2 === 0 ? GOLD_LIGHT : CYBER_ACCENT}
@@ -2134,13 +2065,13 @@ const ContactObservatoryChapter3D: React.FC<{
         ))}
 
         {/* Synchronized Footfall Resonance Ring */}
-        <mesh ref={pulseRingRef} position={[0, -0.8, 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh ref={pulseRingRef} position={[0, -0.79, 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.52, 0.64, 36]} />
           <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.34} side={THREE.DoubleSide} />
         </mesh>
 
-        {/* Poly Pizza CC0 Animated Rigged Robo Spidey Walking Forward (+Z) */}
-        <group position={[0, -0.78, 0]}>
+        {/* Poly Pizza CC0 Animated Rigged Robo Spidey Walking Forward (+Z) on Fluid Walkway */}
+        <group position={[0, -0.76, 0]}>
           <Suspense
             fallback={
               <mesh position={[0, 0.9, 0]}>
@@ -2219,8 +2150,8 @@ const CameraRig: React.FC<{
     const portPos = [0, 0.08, 4.35];
     const spacePos = [px * 0.35, 0.32 + py * 0.25, 6.8];
     const labsPos = [px * 0.28, 0.15 + py * 0.22, 6.4];
-    const vaultPos = [vAnchor.x * 0.4 + px * 0.45 + 0.1, 3.55 + py * 0.3, vAnchor.z * 0.28 + 11.4];
-    const contactPos = [px * 0.32, 0.82 + py * 0.22, 6.45];
+    const vaultPos = [vAnchor.x * 0.25 + px * 0.42 + 0.35, 3.65 + py * 0.3, vAnchor.z * 0.2 + 12.4];
+    const contactPos = [px * 1.35, 0.96 + py * 0.68, 6.25];
 
     let targetX = THREE.MathUtils.lerp(portPos[0], landX, toLand);
     let targetY = THREE.MathUtils.lerp(portPos[1], landY, toLand);
@@ -2258,13 +2189,13 @@ const CameraRig: React.FC<{
     ly = THREE.MathUtils.lerp(ly, 0, toLabs);
     lz = THREE.MathUtils.lerp(lz, 0, toLabs);
 
-    lx = THREE.MathUtils.lerp(lx, vAnchor.x * 0.45 + 0.35, toVault);
-    ly = THREE.MathUtils.lerp(ly, 0.72, toVault);
-    lz = THREE.MathUtils.lerp(lz, vAnchor.z * 0.35 - 0.5, toVault);
+    lx = THREE.MathUtils.lerp(lx, vAnchor.x * 0.25 + 0.35, toVault);
+    ly = THREE.MathUtils.lerp(ly, 0.78, toVault);
+    lz = THREE.MathUtils.lerp(lz, vAnchor.z * 0.25 - 0.5, toVault);
 
-    lx = THREE.MathUtils.lerp(lx, -0.08, toContact);
-    ly = THREE.MathUtils.lerp(ly, 0.08, toContact);
-    lz = THREE.MathUtils.lerp(lz, 0, toContact);
+    lx = THREE.MathUtils.lerp(lx, 1.15 + px * 2.15, toContact);
+    ly = THREE.MathUtils.lerp(ly, 0.26 + py * 1.35, toContact);
+    lz = THREE.MathUtils.lerp(lz, -3.0 + py * 0.85, toContact);
 
     lookTarget.set(lx, ly, lz);
     camera.lookAt(lookTarget);
@@ -2334,7 +2265,7 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
         shadows
         dpr={[1, 1.75]}
         camera={{ position: [0, 0.08, 4.35], fov: 42 }}
-        gl={{ antialias: true, alpha: false }}
+        gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }}
       >
         <SurrealAtmosphere theme={theme} scrollRef={scrollProgressRef} pointerRef={pointerRef} />
         <CameraRig

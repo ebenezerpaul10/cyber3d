@@ -83,16 +83,16 @@ export function App() {
   const [activeVaultZone, setActiveVaultZone] = useState<string>(VAULT_NODES[0].id);
   const [hoveredTool, setHoveredTool] = useState<{ name: string; role: string } | null>(null);
   const [activeDump, setActiveDump] = useState<CoreDumpEntry | null>(null);
-  const [splineLabOpen, setSplineLabOpen] = useState(false);
   const realmHudRefs = useRef<Array<HTMLDivElement | null>>([]);
 
-  // Act 6: Infinite-Loop Walking Robo Spidey
+  // Act 6: Infinite-Loop Walking Robo Spidey + Outbound Sprint Transit
   const [robotGait, setRobotGait] = useState<RobotGait>('Walk');
+  const [outboundTransit, setOutboundTransit] = useState<{
+    title: string;
+    subtitle: string;
+  } | null>(null);
   const cycleRobotGait = () => {
     soundEngine.playClick();
-    setRobotGait((prev) =>
-      prev === 'Walk' ? 'Run' : prev === 'Run' ? 'Jump' : prev === 'Jump' ? 'Idle' : 'Walk'
-    );
   };
 
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -226,6 +226,8 @@ export function App() {
     };
   }, []);
 
+  const transitTimerRef = useRef<number[]>([]);
+
   const handleCopyEmail = async () => {
     soundEngine.playClick();
     try {
@@ -235,6 +237,35 @@ export function App() {
     } catch {
       window.location.href = `mailto:${PROFILE.email}`;
     }
+  };
+
+  const triggerOutboundRun = (
+    title: string,
+    subtitle: string,
+    url?: string,
+    onArrive?: () => void
+  ) => {
+    soundEngine.playClick();
+    transitTimerRef.current.forEach((id) => window.clearTimeout(id));
+    transitTimerRef.current = [];
+
+    setRobotGait('Run');
+    setOutboundTransit({ title, subtitle });
+
+    const navTimer = window.setTimeout(() => {
+      if (onArrive) onArrive();
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    }, 1050);
+
+    const clearOverlayTimer = window.setTimeout(() => {
+      setOutboundTransit(null);
+    }, 1400);
+
+    const resetGaitTimer = window.setTimeout(() => {
+      setRobotGait('Walk');
+    }, 1750);
+
+    transitTimerRef.current = [navTimer, clearOverlayTimer, resetGaitTimer];
   };
 
   const handleSelectCyberFocus = (key: CyberFocusKey, label?: string) => {
@@ -488,18 +519,18 @@ export function App() {
               <strong>
                 {PROFILE.location.neighborhood}, {PROFILE.location.city}
               </strong>
-              . Click any 3D pin on the island (or below) to fly the camera right up to it.
+              . Click any 3D workstation node or select a module below to inspect.
             </p>
 
             {/* Camera Fly-To Station Controls */}
             <div className="editorial-filter-row">
               {(
                 [
-                  ['desk', '💻 Kali Desk'],
-                  ['radar', '🖥️ SIEM Radar'],
-                  ['server', '🗄️ Lab Server'],
-                  ['dish', '📡 Recon Dish'],
-                  ['bot', '🤖 R4X Bot'],
+                  ['desk', 'Kali Workstation'],
+                  ['radar', 'SIEM Radar'],
+                  ['server', 'Lab Server'],
+                  ['dish', 'Packet Dish'],
+                  ['logs', 'Telemetry Logs'],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -792,20 +823,6 @@ export function App() {
                 </div>
               )}
 
-              <div className="arsenal-spline-bar">
-                <button
-                  type="button"
-                  className="editorial-btn-ghost hoverable"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setSplineLabOpen(true);
-                  }}
-                  onMouseEnter={() => soundEngine.playHover()}
-                >
-                  <Sparkles size={14} />
-                  <span>Interactive 3D Glass Lab (Spline)</span>
-                </button>
-              </div>
             </motion.div>
           </div>
         </section>
@@ -841,32 +858,17 @@ export function App() {
                 <strong>
                   {PROFILE.location.neighborhood}, {PROFILE.location.city}
                 </strong>{' '}
-                ({PROFILE.location.tzLabel}). Robo Spidey traverses this endless terrain in a locked
-                stride loop — click it or switch its gait below, or reach out directly.
+                ({PROFILE.location.tzLabel}). Robo Spidey paces this endless fluid corridor — select
+                Email, GitHub, or LinkedIn below and watch it sprint directly to your destination.
               </p>
-
-              <div className="editorial-filter-row">
-                {(['Walk', 'Run', 'Jump', 'Idle'] as const).map((gait) => (
-                  <button
-                    key={gait}
-                    type="button"
-                    className={`editorial-chip hoverable ${robotGait === gait ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setRobotGait(gait);
-                    }}
-                    onMouseEnter={() => soundEngine.playHover()}
-                  >
-                    Spidey: {gait}
-                  </button>
-                ))}
-              </div>
 
               <div className="hero-actions-row">
                 <button
                   type="button"
                   className="editorial-btn-primary hoverable"
-                  onClick={handleCopyEmail}
+                  onClick={() =>
+                    triggerOutboundRun(PROFILE.email, 'DIRECT MAIL DISPATCH', undefined, handleCopyEmail)
+                  }
                   onMouseEnter={() => soundEngine.playHover()}
                 >
                   {copiedEmail ? <Check size={15} /> : <Copy size={15} />}
@@ -878,7 +880,10 @@ export function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="editorial-btn-ghost hoverable"
-                  onClick={() => soundEngine.playClick()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    triggerOutboundRun('GitHub Profile', 'REPOSITORY UPLINK', PROFILE.github);
+                  }}
                   onMouseEnter={() => soundEngine.playHover()}
                 >
                   <span>GitHub</span>
@@ -890,7 +895,10 @@ export function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="editorial-btn-ghost hoverable"
-                  onClick={() => soundEngine.playClick()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    triggerOutboundRun('LinkedIn Network', 'IDENTITY HANDSHAKE', PROFILE.linkedin);
+                  }}
                   onMouseEnter={() => soundEngine.playHover()}
                 >
                   <span>LinkedIn</span>
@@ -1015,58 +1023,28 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Interactive Spline 3D Glass Lab Modal (CC BY 4.0 Attribution) */}
+      {/* Observatory Full-Viewport Robo Spidey Sprint Loading Overlay */}
       <AnimatePresence>
-        {splineLabOpen && (
+        {outboundTransit && (
           <motion.div
-            className="modal-backdrop"
+            className="observatory-transit-overlay"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setSplineLabOpen(false)}
+            transition={{ duration: 0.32, ease: GRAND_EASE }}
           >
-            <motion.div
-              className="modal-panel spline-lab-panel glass-card"
-              initial={{ scale: 0.95, opacity: 0, y: 16 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 16 }}
-              transition={{ duration: 0.4, ease: GRAND_EASE }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                className="modal-close hoverable"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setSplineLabOpen(false);
-                }}
-                aria-label="Close 3D Glass Lab"
-              >
-                <X size={18} />
-              </button>
-              <span className="editorial-kicker">SPLINE INTERACTIVE SANDBOX · CC BY 4.0</span>
-              <h3 className="modal-serif-title">Distorting Typography — Glass Refraction</h3>
-              <p className="modal-summary">
-                Move your cursor across the glass spheres to inspect real-time refraction. Scene by{' '}
-                <a
-                  href="https://community.spline.design/file/9f5b8706-bf32-440d-b35e-e6b7db9090e0"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="spline-credit-link"
-                >
-                  @sanny.verkissen
-                </a>{' '}
-                (Made with Spline · CC BY 4.0).
-              </p>
-              <div className="spline-iframe-wrap">
-                <iframe
-                  title="Distorting Typography — Spline 3D Scene"
-                  src="https://my.spline.design/distortingtypography-8bpAqehO7aG73QI9bQvH37po/"
-                  loading="lazy"
-                  allowFullScreen
+            <div className="transit-readout">
+              <span className="transit-kicker">ROBO SPIDEY // {outboundTransit.subtitle}</span>
+              <h3 className="transit-title">{outboundTransit.title}</h3>
+              <div className="transit-track">
+                <motion.div
+                  className="transit-fill"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -16,16 +16,16 @@ export interface VaultNode {
   shape: 'octa' | 'ico' | 'torus' | 'box' | 'prism';
 }
 
-// Architectural semicircular constellation framed cleanly to the right of the HUD
+// Precision semicircular defense blade architecture framed cleanly to the right of the HUD
 export const VAULT_NODES: VaultNode[] = [
   {
     id: 'Network & Recon',
     code: '01',
     label: 'RECON & WIRE',
     sub: 'Nmap · Wireshark · tshark',
-    x: -2.25,
-    z: 0.75,
-    rotY: 0.44,
+    x: -2.85,
+    z: 1.25,
+    rotY: 0.48,
     color: '#38bdf8',
     shape: 'octa',
   },
@@ -34,9 +34,9 @@ export const VAULT_NODES: VaultNode[] = [
     code: '02',
     label: 'SOC & DFIR',
     sub: 'Splunk · Wazuh · Volatility',
-    x: -1.1,
-    z: -2.15,
-    rotY: 0.2,
+    x: -1.55,
+    z: -1.55,
+    rotY: 0.24,
     color: '#dec89f',
     shape: 'ico',
   },
@@ -45,8 +45,8 @@ export const VAULT_NODES: VaultNode[] = [
     code: '03',
     label: 'APPSEC OFFENSIVE',
     sub: 'Burp · FFUF · SQLMap',
-    x: 0.35,
-    z: -3.2,
+    x: 0.28,
+    z: -3.45,
     rotY: 0,
     color: '#e5a95e',
     shape: 'prism',
@@ -56,9 +56,9 @@ export const VAULT_NODES: VaultNode[] = [
     code: '04',
     label: 'SYSTEMS & KALI',
     sub: 'Hyprland · Python · C++',
-    x: 1.8,
-    z: -2.05,
-    rotY: -0.22,
+    x: 2.05,
+    z: -1.45,
+    rotY: -0.24,
     color: '#34d399',
     shape: 'box',
   },
@@ -67,9 +67,9 @@ export const VAULT_NODES: VaultNode[] = [
     code: '05',
     label: 'FIELD NOTES',
     sub: 'PCAP & Triage Playbooks',
-    x: 2.9,
-    z: 0.78,
-    rotY: -0.46,
+    x: 3.25,
+    z: 1.28,
+    rotY: -0.48,
     color: '#dec89f',
     shape: 'torus',
   },
@@ -106,7 +106,7 @@ export const AnimatedRobotMascot: React.FC<{
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
     setNormScale(2.15 / maxDim);
 
-    // Replace dark red Eye lens with glossy midnight visor & attach joyful ^ ^ eyes onto the Eye bone
+    // Sleek dark obsidian visor + cheerful warm-gold ^ ^ eyes on the Eye bone
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.isMesh) {
@@ -168,10 +168,10 @@ export const AnimatedRobotMascot: React.FC<{
     if (!actions) return;
     const key = Object.keys(actions).find((k) => k.endsWith(`|${activeAnim}`)) || Object.keys(actions)[0];
     if (!key) return;
-    Object.values(actions).forEach((a) => a?.fadeOut(0.28));
+    Object.values(actions).forEach((a) => a?.fadeOut(0.24));
     const act = actions[key];
     if (act) {
-      act.reset().fadeIn(0.28).play();
+      act.reset().fadeIn(0.24).play();
     }
   }, [actions, activeAnim]);
 
@@ -181,7 +181,7 @@ export const AnimatedRobotMascot: React.FC<{
     if (activeAnim === 'Walk') {
       bodyBobRef.current.position.y = Math.abs(Math.sin(t * 5.2)) * 0.04;
     } else if (activeAnim === 'Run') {
-      bodyBobRef.current.position.y = Math.abs(Math.sin(t * 9.0)) * 0.07;
+      bodyBobRef.current.position.y = Math.abs(Math.sin(t * 9.8)) * 0.085;
     } else {
       bodyBobRef.current.position.y = Math.sin(t * 2.0) * 0.02;
     }
@@ -201,7 +201,7 @@ export const AnimatedRobotMascot: React.FC<{
   return (
     <group
       ref={bodyBobRef}
-      rotation={[0, 0.08, 0]}
+      rotation={[0, 0.06, 0]}
       onClick={(e) => {
         e.stopPropagation();
         soundEngine.playClick();
@@ -213,7 +213,7 @@ export const AnimatedRobotMascot: React.FC<{
   );
 };
 
-// === ACT V: MONUMENTAL ZERO-TRUST DEFENSE ARCHITECTURE VAULT (REPLACES CAR SANDBOX) ===
+// === ACT V: ZERO-TRUST SECURITY BLADE ARCHITECTURE & CRYPTOGRAPHIC VAULT ===
 export const DefenseVaultChapter3D: React.FC<{
   scrollRef: React.MutableRefObject<number>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
@@ -226,7 +226,9 @@ export const DefenseVaultChapter3D: React.FC<{
   const gimbalRefs = useRef<Array<THREE.Mesh | null>>([]);
   const coreMeshRef = useRef<THREE.Mesh>(null);
   const emblemRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const wireCageRefs = useRef<Array<THREE.Mesh | null>>([]);
   const streamMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
+  const linkMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
   const radarRingMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
   const floorShaderRef = useRef<THREE.ShaderMaterial>(null);
   const showLabelsRef = useRef(false);
@@ -237,7 +239,7 @@ export const DefenseVaultChapter3D: React.FC<{
     [activeZoneId]
   );
 
-  // Obsidian Architectural Grid Floor + Active Domain Sonar Shader
+  // Ultra-subtle boundaryless polar coordinate field + active domain sonar wave
   const floorUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
@@ -247,14 +249,28 @@ export const DefenseVaultChapter3D: React.FC<{
     []
   );
 
-  // Sweeping Bezier Data-Conduit Curves linking each Monolith to the Central Astrolabe Core
+  // Conduits linking each Blade Tower -> Central Vault Core
   const conduitGeos = useMemo(() => {
     return VAULT_NODES.map((node) => {
       const start = new THREE.Vector3(node.x, 1.35, node.z);
       const mid = new THREE.Vector3(node.x * 0.48, 2.25, node.z * 0.48 - 0.3);
       const end = new THREE.Vector3(0, 1.68, -0.35);
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([start, mid, end]), 44, 0.022, 8, false);
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([start, mid, end]), 44, 0.015, 8, false);
     });
+  }, []);
+
+  // Cross-node correlation links chaining adjacent security layers
+  const crossLinkGeos = useMemo(() => {
+    const geos: THREE.TubeGeometry[] = [];
+    for (let i = 0; i < VAULT_NODES.length - 1; i++) {
+      const a = VAULT_NODES[i];
+      const b = VAULT_NODES[i + 1];
+      const p0 = new THREE.Vector3(a.x, 0.72, a.z);
+      const pMid = new THREE.Vector3((a.x + b.x) * 0.5, 1.15, (a.z + b.z) * 0.5 - 0.25);
+      const p1 = new THREE.Vector3(b.x, 0.72, b.z);
+      geos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, pMid, p1]), 32, 0.008, 6, false));
+    }
+    return geos;
   }, []);
 
   useFrame(({ clock }, delta) => {
@@ -271,16 +287,15 @@ export const DefenseVaultChapter3D: React.FC<{
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.72, 0.92, w);
+      const sc = THREE.MathUtils.lerp(0.72, 0.88, w);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(2.85, -0.58, 0);
-      rootRef.current.rotation.y = pointerRef.current.x * 0.045;
-      rootRef.current.rotation.x = pointerRef.current.y * 0.02;
+      rootRef.current.position.set(3.25, -0.58, 0);
+      rootRef.current.rotation.y = pointerRef.current.x * 0.05;
+      rootRef.current.rotation.x = pointerRef.current.y * 0.024;
     }
 
     if (w <= 0.01) return;
 
-    // Smoothly track active monolith + central vault focal midpoint for CameraRig
     focusAnchorRef.current.lerp(
       new THREE.Vector3(activeNode.x * 0.24, 0.72, activeNode.z * 0.25),
       0.06
@@ -295,7 +310,6 @@ export const DefenseVaultChapter3D: React.FC<{
       floorShaderRef.current.uniforms.uAccent.value.lerp(new THREE.Color(activeNode.color), 0.08);
     }
 
-    // Align central cryptographic Astrolabe smoothly toward active monolith azimuth
     if (astrolabeGroupRef.current) {
       const targetYaw = Math.atan2(activeNode.x, activeNode.z + 0.35);
       astrolabeGroupRef.current.rotation.y = THREE.MathUtils.lerp(
@@ -327,7 +341,12 @@ export const DefenseVaultChapter3D: React.FC<{
       const isSelected = VAULT_NODES[idx].id === activeZoneId;
       emb.rotation.y += dt * (isSelected ? 1.55 : 0.65);
       emb.rotation.x = Math.sin(t * 0.9 + idx) * 0.22;
-      emb.position.y = 2.68 + Math.sin(t * 1.8 + idx * 1.3) * 0.08;
+      emb.position.y = 2.66 + Math.sin(t * 1.8 + idx * 1.3) * 0.06;
+    });
+
+    wireCageRefs.current.forEach((cage, idx) => {
+      if (!cage) return;
+      cage.rotation.y -= dt * 0.35;
     });
 
     streamMatsRef.current.forEach((sMat, idx) => {
@@ -336,9 +355,14 @@ export const DefenseVaultChapter3D: React.FC<{
       sMat.uniforms.uTime.value = t;
       sMat.uniforms.uActive.value = THREE.MathUtils.lerp(
         sMat.uniforms.uActive.value,
-        isSelected ? 1.0 : 0.22,
+        isSelected ? 1.0 : 0.24,
         0.1
       );
+    });
+
+    linkMatsRef.current.forEach((lMat) => {
+      if (!lMat) return;
+      lMat.uniforms.uTime.value = t;
     });
 
     radarRingMatsRef.current.forEach((rMat, idx) => {
@@ -347,7 +371,7 @@ export const DefenseVaultChapter3D: React.FC<{
       rMat.uniforms.uTime.value = t;
       rMat.uniforms.uActive.value = THREE.MathUtils.lerp(
         rMat.uniforms.uActive.value,
-        isSelected ? 1.0 : 0.35,
+        isSelected ? 1.0 : 0.32,
         0.1
       );
     });
@@ -360,19 +384,18 @@ export const DefenseVaultChapter3D: React.FC<{
       <pointLight position={[-4, 5, 4]} intensity={2.6} color={GOLD_LIGHT} distance={22} />
       <pointLight position={[4, 4, -5]} intensity={2.2} color={CYBER_ACCENT} distance={22} />
 
-      {/* Architectural Obsidian Floor Grid + Active Sonar Wave Shader */}
-      <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[52, 52]} />
+      {/* Boundaryless Orbital Sonar Field — melts invisibly into surrounding cosmic void */}
+      <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[46, 46]} />
         <shaderMaterial
           ref={floorShaderRef}
           transparent
           depthWrite={false}
+          blending={THREE.AdditiveBlending}
           uniforms={floorUniforms}
           vertexShader={`
             varying vec3 vWorldPos;
-            varying vec2 vUv;
             void main() {
-              vUv = uv;
               vec4 wp = modelMatrix * vec4(position, 1.0);
               vWorldPos = wp.xyz;
               gl_Position = projectionMatrix * viewMatrix * wp;
@@ -383,39 +406,32 @@ export const DefenseVaultChapter3D: React.FC<{
             uniform vec2 uPulseOrigin;
             uniform vec3 uAccent;
             varying vec3 vWorldPos;
-            varying vec2 vUv;
             void main() {
               vec2 coord = vWorldPos.xz;
-              vec2 g = abs(fract(coord * 0.85 - 0.5) - 0.5) / fwidth(coord * 0.85);
-              float fineLine = 1.0 - min(min(g.x, g.y), 1.0);
+              float rad = length(coord - vec2(1.4, -0.6));
+              float edgeFade = smoothstep(14.5, 2.5, rad);
 
-              vec2 mg = abs(fract(coord * 0.17 - 0.5) - 0.5) / fwidth(coord * 0.17);
-              float majorLine = 1.0 - min(min(mg.x, mg.y), 1.0);
-
-              float rad = length(coord - vec2(1.8, -0.35));
-              float edgeFade = smoothstep(20.0, 4.5, rad);
-
+              float ringLine = smoothstep(0.035, 0.0, abs(fract(rad * 0.45) - 0.5));
               float sonarDist = length(coord - uPulseOrigin);
-              float pulse = smoothstep(0.32, 0.0, abs(mod(sonarDist - uTime * 2.1, 7.5) - 1.2)) * exp(-sonarDist * 0.14);
+              float pulse = smoothstep(0.28, 0.0, abs(mod(sonarDist - uTime * 2.1, 6.5) - 1.0)) * exp(-sonarDist * 0.2);
 
-              vec3 base = mix(vec3(0.035, 0.028, 0.024), vec3(0.072, 0.058, 0.048), smoothstep(12.0, 0.0, rad));
-              vec3 gold = vec3(0.73, 0.54, 0.24);
-              vec3 col = mix(base, gold, fineLine * 0.16 + majorLine * 0.24);
-              col += uAccent * (pulse * 0.24 + fineLine * pulse * 0.35);
-              gl_FragColor = vec4(col, edgeFade);
+              vec3 gold = vec3(0.76, 0.58, 0.28);
+              vec3 col = gold * ringLine * 0.14 + uAccent * (pulse * 0.34 + ringLine * pulse * 0.45);
+              float alpha = (ringLine * 0.12 + pulse * 0.32) * edgeFade;
+              gl_FragColor = vec4(col, alpha);
             }
           `}
         />
       </mesh>
 
-      {/* Recessed Architectural Sanctuary Plinth */}
-      <mesh position={[0, 0.04, -0.35]} receiveShadow>
-        <cylinderGeometry args={[1.9, 2.15, 0.1, 48]} />
-        <meshStandardMaterial color="#16110e" metalness={0.75} roughness={0.28} />
+      {/* Weightless Floating Astrolabe Plinth */}
+      <mesh position={[0, 0.04, -0.35]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.68, 1.74, 64]} />
+        <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.42} />
       </mesh>
-      <mesh position={[0, 0.095, -0.35]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.82, 1.88, 64]} />
-        <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.55} />
+      <mesh position={[0, 0.02, -0.35]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.05, 1.08, 64]} />
+        <meshBasicMaterial color={CYBER_ACCENT} transparent opacity={0.28} />
       </mesh>
 
       {/* Central Cryptographic Astrolabe Core Vault */}
@@ -427,20 +443,20 @@ export const DefenseVaultChapter3D: React.FC<{
               gimbalRefs.current[idx] = el;
             }}
           >
-            <torusGeometry args={[r, idx % 2 === 0 ? 0.016 : 0.011, 14, 96]} />
+            <torusGeometry args={[r, idx % 2 === 0 ? 0.013 : 0.009, 14, 96]} />
             <meshStandardMaterial
               color={idx === 1 ? CYBER_ACCENT : GOLD_LIGHT}
               emissive={idx === 1 ? CYBER_ACCENT : GOLD}
-              emissiveIntensity={idx === 0 ? 0.65 : 0.9}
+              emissiveIntensity={idx === 0 ? 0.65 : 0.95}
               metalness={0.85}
               roughness={0.18}
             />
           </mesh>
         ))}
 
-        {/* Inner Prismatic Core Shader */}
+        {/* Inner Obsidian-Gold Quantum Core */}
         <mesh ref={coreMeshRef}>
-          <icosahedronGeometry args={[0.36, 1]} />
+          <icosahedronGeometry args={[0.38, 1]} />
           <shaderMaterial
             uniforms={{
               uTime: { value: 0 },
@@ -464,9 +480,9 @@ export const DefenseVaultChapter3D: React.FC<{
               void main() {
                 vec3 N = normalize(vNormal);
                 vec3 V = normalize(vView);
-                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-                float pulse = 0.8 + 0.2 * sin(uTime * 2.4);
-                vec3 obsidian = vec3(0.08, 0.06, 0.05);
+                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+                float pulse = 0.82 + 0.18 * sin(uTime * 2.4);
+                vec3 obsidian = vec3(0.035, 0.028, 0.024);
                 vec3 gold = vec3(0.87, 0.72, 0.45);
                 vec3 rim = mix(gold, uAccent, 0.45);
                 vec3 col = mix(obsidian, rim * 1.45 * pulse, fresnel);
@@ -477,12 +493,47 @@ export const DefenseVaultChapter3D: React.FC<{
         </mesh>
       </group>
 
-      {/* 5 Architectural Defense Monoliths + Shader Telemetry Conduits */}
+      {/* Inter-Node Security Correlation Curves */}
+      {crossLinkGeos.map((geo, idx) => (
+        <mesh key={`link-${idx}`} geometry={geo}>
+          <shaderMaterial
+            ref={(el) => {
+              linkMatsRef.current[idx] = el;
+            }}
+            transparent
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            uniforms={{
+              uTime: { value: 0 },
+              uColor: { value: new THREE.Color(VAULT_NODES[idx].color) },
+            }}
+            vertexShader={`
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `}
+            fragmentShader={`
+              uniform float uTime;
+              uniform vec3 uColor;
+              varying vec2 vUv;
+              void main() {
+                float p = fract(vUv.x * 1.5 - uTime * 0.42);
+                float pkt = smoothstep(0.24, 0.0, abs(p - 0.5));
+                gl_FragColor = vec4(uColor, 0.08 + pkt * 0.35);
+              }
+            `}
+          />
+        </mesh>
+      ))}
+
+      {/* 5 Suspended Smoked-Glass Security Blade Towers */}
       {VAULT_NODES.map((node, idx) => {
         const isCurrent = activeZoneId === node.id;
         return (
           <group key={node.id}>
-            {/* Sweeping Shader Packet Conduit Linking Monolith -> Central Vault */}
+            {/* Core Data Conduit */}
             <mesh geometry={conduitGeos[idx]}>
               <shaderMaterial
                 ref={(el) => {
@@ -493,7 +544,7 @@ export const DefenseVaultChapter3D: React.FC<{
                 blending={THREE.AdditiveBlending}
                 uniforms={{
                   uTime: { value: 0 },
-                  uActive: { value: isCurrent ? 1.0 : 0.22 },
+                  uActive: { value: isCurrent ? 1.0 : 0.24 },
                   uColor: { value: new THREE.Color(node.color) },
                 }}
                 vertexShader={`
@@ -510,7 +561,7 @@ export const DefenseVaultChapter3D: React.FC<{
                   varying vec2 vUv;
                   void main() {
                     float flow = fract(vUv.x * 2.2 - uTime * (0.45 + uActive * 0.75));
-                    float packet = smoothstep(0.28, 0.0, abs(flow - 0.5));
+                    float packet = smoothstep(0.26, 0.0, abs(flow - 0.5));
                     float alpha = (0.14 + packet * 0.85) * uActive;
                     gl_FragColor = vec4(uColor * (1.1 + packet * 0.8), alpha);
                   }
@@ -518,7 +569,6 @@ export const DefenseVaultChapter3D: React.FC<{
               />
             </mesh>
 
-            {/* Clickable Architectural Monolith Assembly */}
             <group
               position={[node.x, 0, node.z]}
               rotation={[0, node.rotY, 0]}
@@ -528,9 +578,9 @@ export const DefenseVaultChapter3D: React.FC<{
                 onSelectZone(node.id);
               }}
             >
-              {/* Floor Radar Sector Shader */}
+              {/* Spatial Floor Radar Sector */}
               <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[0.92, 1.08, 48]} />
+                <ringGeometry args={[0.82, 0.94, 48]} />
                 <shaderMaterial
                   ref={(el) => {
                     radarRingMatsRef.current[idx] = el;
@@ -539,14 +589,12 @@ export const DefenseVaultChapter3D: React.FC<{
                   depthWrite={false}
                   uniforms={{
                     uTime: { value: 0 },
-                    uActive: { value: isCurrent ? 1.0 : 0.35 },
+                    uActive: { value: isCurrent ? 1.0 : 0.32 },
                     uColor: { value: new THREE.Color(node.color) },
                   }}
                   vertexShader={`
-                    varying vec2 vUv;
                     varying vec3 vPos;
                     void main() {
-                      vUv = uv;
                       vPos = position;
                       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
                     }
@@ -558,76 +606,96 @@ export const DefenseVaultChapter3D: React.FC<{
                     varying vec3 vPos;
                     void main() {
                       float ang = atan(vPos.y, vPos.x) + uTime * 1.1;
-                      float sweep = 0.45 + 0.55 * sin(ang * 2.0);
-                      gl_FragColor = vec4(uColor, sweep * (0.28 + 0.62 * uActive));
+                      float sweep = 0.4 + 0.6 * sin(ang * 2.0);
+                      gl_FragColor = vec4(uColor, sweep * (0.24 + 0.62 * uActive));
                     }
                   `}
                 />
               </mesh>
 
-              {/* Stepped Pedestal Base */}
-              <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
-                <boxGeometry args={[1.18, 0.2, 0.72]} />
-                <meshStandardMaterial color="#18120f" metalness={0.7} roughness={0.32} />
+              {/* Floating Brushed-Titanium Foundation Ring */}
+              <mesh position={[0, 0.2, 0]}>
+                <cylinderGeometry args={[0.52, 0.58, 0.08, 6]} />
+                <meshStandardMaterial color="#181310" metalness={0.82} roughness={0.25} />
               </mesh>
 
-              {/* Main Obsidian Slate Monolith Slab */}
-              <mesh position={[0, 1.18, 0]} castShadow receiveShadow>
-                <boxGeometry args={[0.92, 2.04, 0.34]} />
-                <meshPhysicalMaterial
-                  color={isCurrent ? '#1f1814' : '#14100e'}
-                  metalness={0.62}
-                  roughness={0.22}
-                  clearcoat={0.8}
-                />
-              </mesh>
+              {/* 4 Slender Architectural Corner Struts */}
+              {[
+                [-0.36, -0.22],
+                [0.36, -0.22],
+                [-0.36, 0.22],
+                [0.36, 0.22],
+              ].map(([sx, sz], si) => (
+                <mesh key={si} position={[sx, 1.18, sz]}>
+                  <cylinderGeometry args={[0.012, 0.012, 1.88, 8]} />
+                  <meshStandardMaterial color="#3c322b" metalness={0.88} roughness={0.2} />
+                </mesh>
+              ))}
 
-              {/* Recessed Vertical Fiber-Optic Channel */}
-              <mesh position={[0, 1.18, 0.175]}>
-                <boxGeometry args={[0.045, 1.72, 0.02]} />
-                <meshStandardMaterial
-                  color={node.color}
-                  emissive={node.color}
-                  emissiveIntensity={isCurrent ? 2.4 : 0.65}
-                />
-              </mesh>
+              {/* 3 Suspended Translucent Smoked-Glass Server Blades */}
+              {[0.68, 1.18, 1.68].map((by, bi) => (
+                <group key={bi} position={[0, by, 0]}>
+                  <mesh>
+                    <boxGeometry args={[0.82, 0.045, 0.52]} />
+                    <meshPhysicalMaterial
+                      color="#161210"
+                      metalness={0.45}
+                      roughness={0.12}
+                      clearcoat={1}
+                      transparent
+                      opacity={0.78}
+                    />
+                  </mesh>
+                  <mesh position={[0, 0.025, 0.265]}>
+                    <boxGeometry args={[0.64, 0.012, 0.01]} />
+                    <meshBasicMaterial color={bi === 1 || isCurrent ? node.color : GOLD_LIGHT} />
+                  </mesh>
+                </group>
+              ))}
 
-              {/* Crown Rim Collar */}
-              <mesh position={[0, 2.21, 0]}>
-                <boxGeometry args={[0.96, 0.035, 0.38]} />
-                <meshStandardMaterial
-                  color={GOLD_LIGHT}
-                  emissive={node.color}
-                  emissiveIntensity={isCurrent ? 1.1 : 0.25}
-                  metalness={0.85}
-                  roughness={0.2}
-                />
-              </mesh>
-
-              {/* Floating Geometric Domain Emblem */}
+              {/* Rotating Wireframe Schematic Core inside Tower */}
               <mesh
-                position={[0, 2.68, 0]}
+                position={[0, 1.44, 0]}
+                ref={(el) => {
+                  wireCageRefs.current[idx] = el;
+                }}
+              >
+                <icosahedronGeometry args={[0.24, 0]} />
+                <meshBasicMaterial
+                  color={node.color}
+                  wireframe
+                  transparent
+                  opacity={isCurrent ? 0.68 : 0.28}
+                />
+              </mesh>
+
+              {/* Crown Telemetry Emblem */}
+              <mesh
+                position={[0, 2.66, 0]}
                 ref={(el) => {
                   emblemRefs.current[idx] = el;
                 }}
-                castShadow
               >
-                {node.shape === 'octa' && <octahedronGeometry args={[0.22, 0]} />}
-                {node.shape === 'ico' && <icosahedronGeometry args={[0.21, 0]} />}
-                {node.shape === 'prism' && <coneGeometry args={[0.21, 0.38, 4]} />}
-                {node.shape === 'box' && <boxGeometry args={[0.28, 0.28, 0.28]} />}
-                {node.shape === 'torus' && <torusGeometry args={[0.18, 0.055, 12, 32]} />}
+                {node.shape === 'octa' && <octahedronGeometry args={[0.18, 0]} />}
+                {node.shape === 'ico' && <icosahedronGeometry args={[0.17, 0]} />}
+                {node.shape === 'prism' && <coneGeometry args={[0.17, 0.32, 4]} />}
+                {node.shape === 'box' && <boxGeometry args={[0.23, 0.23, 0.23]} />}
+                {node.shape === 'torus' && <torusGeometry args={[0.15, 0.045, 12, 32]} />}
                 <meshStandardMaterial
                   color={node.color}
                   emissive={node.color}
                   emissiveIntensity={isCurrent ? 1.85 : 0.65}
-                  metalness={0.75}
-                  roughness={0.2}
+                  metalness={0.8}
+                  roughness={0.18}
                 />
               </mesh>
 
               {showLabels && (
-                <Html position={[0, 3.18, 0]} center distanceFactor={11}>
+                <Html
+                  position={[0, idx === 2 ? 3.85 : idx === 1 ? 3.55 : idx === 3 ? 3.25 : 3.05, 0]}
+                  center
+                  distanceFactor={11}
+                >
                   <button
                     type="button"
                     className={`drive-beacon-label ${isCurrent ? 'is-active' : ''}`}
