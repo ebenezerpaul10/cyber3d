@@ -800,7 +800,17 @@ export const DefenseVaultChapter3D: React.FC<{
                 </mesh>
               ))}
 
-              {/* 3 Suspended Translucent Smoked-Glass Server Blades */}
+              {/* Vertical Optical Spine Linking All 3 Shelves */}
+              <mesh position={[0, 1.18, -0.22]}>
+                <cylinderGeometry args={[0.016, 0.016, 1.65, 10]} />
+                <meshStandardMaterial
+                  color={node.color}
+                  emissive={node.color}
+                  emissiveIntensity={isCurrent ? 1.1 : 0.35}
+                />
+              </mesh>
+
+              {/* 3 Suspended Translucent Smoked-Glass Server Blades with Content-Specific Hardware Modules */}
               {[0.68, 1.18, 1.68].map((by, bi) => (
                 <group key={bi} position={[0, by, 0]}>
                   <mesh>
@@ -821,6 +831,91 @@ export const DefenseVaultChapter3D: React.FC<{
                     <boxGeometry args={[0.8, 0.014, 0.012]} />
                     <meshBasicMaterial color={isCurrent ? '#ffffff' : bi === 1 ? node.color : GOLD_LIGHT} />
                   </mesh>
+
+                  {/* Domain-Specific Miniature Shelf Hardware (matches Tower 01..05 theme) */}
+                  {idx === 0 && (
+                    /* 01 Recon & Wire: Packet Switch Blades & RF Transceiver Antennas */
+                    <group position={[0, 0.055, 0]}>
+                      {[-0.22, 0, 0.22].map((ax, ai) => (
+                        <mesh key={ai} position={[ax, 0.04, -0.06]}>
+                          <cylinderGeometry args={[0.012, 0.018, 0.14, 8]} />
+                          <meshStandardMaterial color="#1f2937" emissive={node.color} emissiveIntensity={ai === 1 ? 0.9 : 0.35} />
+                        </mesh>
+                      ))}
+                      <mesh position={[0, 0, 0.08]}>
+                        <boxGeometry args={[0.58, 0.036, 0.14]} />
+                        <meshStandardMaterial color="#161b22" metalness={0.75} roughness={0.25} />
+                      </mesh>
+                    </group>
+                  )}
+
+                  {idx === 1 && (
+                    /* 02 SOC & DFIR: Forensics Memory Cartridges & SIEM Event Array */
+                    <group position={[0, 0.05, 0]}>
+                      {[-0.24, -0.08, 0.08, 0.24].map((cx, ci) => (
+                        <mesh key={ci} position={[cx, 0.01, 0]}>
+                          <boxGeometry args={[0.11, 0.055, 0.28]} />
+                          <meshStandardMaterial
+                            color="#191614"
+                            emissive={ci % 2 === 0 ? '#4ade80' : node.color}
+                            emissiveIntensity={isCurrent ? 0.75 : 0.28}
+                            metalness={0.7}
+                          />
+                        </mesh>
+                      ))}
+                    </group>
+                  )}
+
+                  {idx === 2 && (
+                    /* 03 AppSec Offensive: Layered Proxy Core & Hex Interception Fins */
+                    <group position={[0, 0.055, 0]}>
+                      <mesh position={[0, 0.015, 0]}>
+                        <cylinderGeometry args={[0.18, 0.22, 0.055, 6]} />
+                        <meshStandardMaterial color="#1f1713" emissive={node.color} emissiveIntensity={0.65} metalness={0.8} />
+                      </mesh>
+                      {[-0.26, 0.26].map((fx, fi) => (
+                        <mesh key={fi} position={[fx, 0.01, 0.02]}>
+                          <boxGeometry args={[0.07, 0.06, 0.32]} />
+                          <meshStandardMaterial color="#241b16" metalness={0.75} />
+                        </mesh>
+                      ))}
+                    </group>
+                  )}
+
+                  {idx === 3 && (
+                    /* 04 Systems & Kali: Dual Compute Blades & Heatpipe Radiator Fin Stack */
+                    <group position={[0, 0.052, 0]}>
+                      {[-0.18, 0.18].map((rx, ri) => (
+                        <mesh key={ri} position={[rx, 0.015, -0.02]}>
+                          <cylinderGeometry args={[0.095, 0.095, 0.036, 16]} />
+                          <meshStandardMaterial color="#141816" emissive={node.color} emissiveIntensity={0.55} metalness={0.8} />
+                        </mesh>
+                      ))}
+                      <mesh position={[0, 0.02, 0.14]}>
+                        <boxGeometry args={[0.56, 0.02, 0.04]} />
+                        <meshBasicMaterial color={GOLD_LIGHT} />
+                      </mesh>
+                    </group>
+                  )}
+
+                  {idx === 4 && (
+                    /* 05 Field Notes: Indexed Archival Holographic Glass Folios */
+                    <group position={[0, 0.05, 0]}>
+                      {[-0.22, -0.07, 0.08, 0.23].map((px, pi) => (
+                        <mesh key={pi} position={[px, 0.02, 0]} rotation={[0, 0.12, 0.18]}>
+                          <boxGeometry args={[0.04, 0.11, 0.3]} />
+                          <meshPhysicalMaterial
+                            color="#221b15"
+                            emissive={GOLD_LIGHT}
+                            emissiveIntensity={0.4 + pi * 0.12}
+                            roughness={0.15}
+                            metalness={0.6}
+                          />
+                        </mesh>
+                      ))}
+                    </group>
+                  )}
+
                   {isCurrent && (
                     <mesh position={[0, -0.026, 0]}>
                       <planeGeometry args={[0.92, 0.62]} />

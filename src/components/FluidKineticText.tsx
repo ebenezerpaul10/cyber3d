@@ -30,6 +30,11 @@ export const FluidKineticText: React.FC<FluidKineticTextProps> = ({
     y: -9999,
     active: false,
   });
+  const smoothPointerRef = useRef<{ x: number; y: number; init: boolean }>({
+    x: -9999,
+    y: -9999,
+    init: false,
+  });
   const currentWeightsRef = useRef<number[]>([]);
   const currentGlowsRef = useRef<number[]>([]);
   const rafRef = useRef<number | null>(null);
@@ -49,68 +54,81 @@ export const FluidKineticText: React.FC<FluidKineticTextProps> = ({
   useEffect(() => {
     if (reducedMotionRef.current) return;
 
+    const sigma = Math.max(28, radius * 0.44);
+    const twoSigmaSq = 2 * sigma * sigma;
+
     const animate = () => {
       const { x, y, active } = pointerRef.current;
+      const sp = smoothPointerRef.current;
+
+      if (active) {
+        if (!sp.init) {
+          sp.x = x;
+          sp.y = y;
+          sp.init = true;
+        } else {
+          sp.x += (x - sp.x) * 0.2;
+          sp.y += (y - sp.y) * 0.2;
+        }
+      } else {
+        sp.init = false;
+      }
+
       let anyMoving = false;
 
       charRefs.current.forEach((el, idx) => {
         if (!el) return;
         let target = 0;
 
-        if (active) {
+        if (active && sp.init) {
           const rect = el.getBoundingClientRect();
           const cx = rect.left + rect.width * 0.5;
           const cy = rect.top + rect.height * 0.5;
-          const dist = Math.hypot(x - cx, y - cy);
-          if (dist < radius) {
-            const norm = 1 - dist / radius;
-            // Smooth quintic falloff for zero-edge radiance
-            target = norm * norm * norm * (norm * (norm * 6 - 15) + 10);
-          }
+          const distSq = (sp.x - cx) * (sp.x - cx) + (sp.y - cy) * (sp.y - cy);
+          target = Math.exp(-distSq / twoSigmaSq);
+          if (target < 0.004) target = 0;
         }
 
         const prevDisp = currentWeightsRef.current[idx] ?? 0;
-        const nextDisp = prevDisp + (target - prevDisp) * 0.15;
-        currentWeightsRef.current[idx] = Math.abs(nextDisp) < 0.0015 ? 0 : nextDisp;
+        const nextDisp = prevDisp + (target - prevDisp) * 0.125;
+        currentWeightsRef.current[idx] = nextDisp < 0.0012 ? 0 : nextDisp;
 
-        // Independent slower velvet lerp for glow bloom & decay
         const prevGlow = currentGlowsRef.current[idx] ?? 0;
-        const glowEase = target > prevGlow ? 0.12 : 0.075;
+        const glowEase = target > prevGlow ? 0.11 : 0.062;
         const nextGlow = prevGlow + (target - prevGlow) * glowEase;
-        currentGlowsRef.current[idx] = nextGlow < 0.0015 ? 0 : nextGlow;
+        currentGlowsRef.current[idx] = nextGlow < 0.0012 ? 0 : nextGlow;
 
         if (
-          Math.abs(nextDisp - prevDisp) > 0.0008 ||
-          Math.abs(nextGlow - prevGlow) > 0.0008 ||
-          nextDisp > 0.0015 ||
-          nextGlow > 0.0015
+          Math.abs(nextDisp - prevDisp) > 0.0005 ||
+          Math.abs(nextGlow - prevGlow) > 0.0005 ||
+          nextDisp > 0.0012 ||
+          nextGlow > 0.0012
         ) {
           anyMoving = true;
         }
 
-        const lift = -nextDisp * 7.2 * strength;
-        const scale = 1 + nextDisp * 0.105 * strength;
-        const tilt = nextDisp * -3.2 * strength;
+        const lift = -nextDisp * 5.8 * strength;
+        const scale = 1 + nextDisp * 0.082 * strength;
 
-        el.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)}) skewX(${tilt.toFixed(2)}deg)`;
+        el.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
 
-        if (nextGlow > 0.0015) {
+        if (nextGlow > 0.0012) {
           const g = Math.min(1, nextGlow);
           if (isGoldBase) {
             const r = Math.round(222 + (255 - 222) * g);
-            const gr = Math.round(200 + (244 - 200) * g);
-            const b = Math.round(159 + (222 - 159) * g);
+            const gr = Math.round(200 + (246 - 200) * g);
+            const b = Math.round(159 + (226 - 159) * g);
             el.style.color = `rgb(${r}, ${gr}, ${b})`;
           } else {
             const r = Math.round(244 + (255 - 244) * g);
-            const gr = Math.round(239 + (226 - 239) * g);
-            const b = Math.round(232 + (176 - 232) * g);
+            const gr = Math.round(239 + (232 - 239) * g);
+            const b = Math.round(232 + (186 - 232) * g);
             el.style.color = `rgb(${r}, ${gr}, ${b})`;
           }
-          const a1 = (g * 0.55).toFixed(3);
-          const a2 = (g * 0.42).toFixed(3);
+          const a1 = (g * 0.62).toFixed(3);
+          const a2 = (g * 0.45).toFixed(3);
           const a3 = (g * 0.34).toFixed(3);
-          el.style.textShadow = `0 0 ${(6 + g * 10).toFixed(1)}px rgba(255, 234, 184, ${a1}), 0 0 ${(14 + g * 18).toFixed(1)}px rgba(222, 200, 159, ${a2}), 0 4px ${(22 + g * 20).toFixed(1)}px rgba(185, 138, 61, ${a3})`;
+          el.style.textShadow = `0 0 ${(8 + g * 12).toFixed(1)}px rgba(255, 236, 188, ${a1}), 0 0 ${(18 + g * 24).toFixed(1)}px rgba(222, 200, 159, ${a2}), 0 6px ${(28 + g * 26).toFixed(1)}px rgba(185, 138, 61, ${a3})`;
         } else {
           el.style.color = '';
           el.style.textShadow = '';
@@ -134,7 +152,7 @@ export const FluidKineticText: React.FC<FluidKineticTextProps> = ({
       const container = containerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      const pad = radius * 0.75;
+      const pad = radius * 1.15;
       const inside =
         e.clientX >= rect.left - pad &&
         e.clientX <= rect.right + pad &&
@@ -169,7 +187,7 @@ export const FluidKineticText: React.FC<FluidKineticTextProps> = ({
       document.removeEventListener('mouseleave', onLeaveWindow);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [radius, strength, enableSound]);
+  }, [radius, strength, enableSound, isGoldBase]);
 
   let globalIdx = -1;
   const words = text.split(' ');

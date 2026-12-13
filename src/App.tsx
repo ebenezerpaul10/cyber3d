@@ -10,8 +10,11 @@ import {
   MapPin,
   Sparkles,
   ArrowDown,
+  ArrowUp,
   ArrowUpRight,
   RotateCcw,
+  HelpCircle,
+  Magnet,
 } from 'lucide-react';
 import {
   CORE_DUMP_ENTRIES,
@@ -67,6 +70,15 @@ export function App() {
   const [activeNav, setActiveNav] = useState('home');
   const [scrolledHeader, setScrolledHeader] = useState(false);
   const [transitionVeil, setTransitionVeil] = useState(false);
+  const [autoSnap, setAutoSnap] = useState(true);
+  const [scrollHelpOpen, setScrollHelpOpen] = useState(false);
+  const autoSnapRef = useRef(true);
+  const programmaticScrollRef = useRef(0);
+  const activeNavIdxRef = useRef(0);
+
+  useEffect(() => {
+    autoSnapRef.current = autoSnap;
+  }, [autoSnap]);
 
   // Act 2: Cyber Land interactive camera fly-to
   const [cyberFocusKey, setCyberFocusKey] = useState<CyberFocusKey>(null);
@@ -155,6 +167,24 @@ export function App() {
     const ids = NAV_ITEMS.map((item) => item.id);
     let lastChapter = 'home';
     let rafId = 0;
+    let snapTimer = 0;
+
+    const getChapterTops = () =>
+      ids.map((id) => {
+        const el = document.getElementById(id);
+        return el ? el.offsetTop : 0;
+      });
+
+    const computeScrollP = (y: number, tops: number[]) => {
+      if (y <= tops[0]) return 0;
+      if (y >= tops[tops.length - 1]) return tops.length - 1;
+      for (let i = 0; i < tops.length - 1; i++) {
+        if (y >= tops[i] && y <= tops[i + 1]) {
+          return i + (y - tops[i]) / Math.max(1, tops[i + 1] - tops[i]);
+        }
+      }
+      return 0;
+    };
 
     const updateScrollAndRealms = () => {
       rafId = 0;
@@ -163,47 +193,36 @@ export function App() {
 
       setScrolledHeader(y > 40);
 
-      const tops = ids.map((id) => {
-        const el = document.getElementById(id);
-        return el ? el.offsetTop : 0;
-      });
-
-      let p = 0;
-      if (y <= tops[0]) {
-        p = 0;
-      } else if (y >= tops[tops.length - 1]) {
-        p = tops.length - 1;
-      } else {
-        for (let i = 0; i < tops.length - 1; i++) {
-          if (y >= tops[i] && y <= tops[i + 1]) {
-            p = i + (y - tops[i]) / Math.max(1, tops[i + 1] - tops[i]);
-            break;
-          }
-        }
-      }
+      const tops = getChapterTops();
+      const p = computeScrollP(y, tops);
 
       realmHudRefs.current.forEach((hudEl, idx) => {
         if (!hudEl) return;
         const dist = Math.abs(p - idx);
-        const norm = Math.max(0, dist - 0.12);
-        const blurPx = Math.min(14, norm * 22);
-        const opacity = Math.max(0.05, 1 - norm * 1.48);
-        const scale = 1 - Math.min(0.075, norm * 0.11);
-        const shiftY = (idx - p) * 28;
+        const norm = Math.max(0, dist - 0.08);
+        const blurPx = Math.min(10, norm * 24);
+        const opacity = Math.max(0, 1 - norm * 2.85);
+        const scale = 1 - Math.min(0.06, norm * 0.14);
+        const shiftY = (idx - p) * 44;
         hudEl.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
         hudEl.style.opacity = opacity.toFixed(3);
+        hudEl.style.visibility = opacity <= 0.01 ? 'hidden' : 'visible';
+        hudEl.style.pointerEvents = opacity <= 0.25 ? 'none' : 'auto';
         hudEl.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
       });
 
-      const probe = y + vh * 0.35;
+      const probe = y + vh * 0.42;
       let current = 'home';
+      let currentIdx = 0;
       for (let i = ids.length - 1; i >= 0; i--) {
         const el = document.getElementById(ids[i]);
         if (el && el.offsetTop <= probe) {
           current = ids[i];
+          currentIdx = i;
           break;
         }
       }
+      activeNavIdxRef.current = currentIdx;
 
       if (current !== lastChapter) {
         if (lastChapter === 'cyber-land') setCyberFocusKey(null);
@@ -212,17 +231,64 @@ export function App() {
       }
     };
 
+    const scheduleSnap = () => {
+      if (snapTimer) window.clearTimeout(snapTimer);
+      if (!autoSnapRef.current || Date.now() < programmaticScrollRef.current) return;
+      snapTimer = window.setTimeout(() => {
+        if (!autoSnapRef.current || Date.now() < programmaticScrollRef.current) return;
+        const tops = getChapterTops();
+        const p = computeScrollP(window.scrollY, tops);
+        const nearestIdx = Math.max(0, Math.min(ids.length - 1, Math.round(p)));
+        if (Math.abs(p - nearestIdx) > 0.045) {
+          programmaticScrollRef.current = Date.now() + 750;
+          document.getElementById(ids[nearestIdx])?.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 320);
+    };
+
     const onScroll = () => {
       if (!rafId) rafId = window.requestAnimationFrame(updateScrollAndRealms);
+      scheduleSnap();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (e.key === 'Escape') {
+        setScrollHelpOpen(false);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key >= '1' && e.key <= '6') {
+        const idx = Number(e.key) - 1;
+        e.preventDefault();
+        scrollToChapter(ids[idx]);
+      } else if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        const nextIdx = Math.min(ids.length - 1, activeNavIdxRef.current + 1);
+        if (nextIdx !== activeNavIdxRef.current) {
+          e.preventDefault();
+          scrollToChapter(ids[nextIdx]);
+        }
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        const prevIdx = Math.max(0, activeNavIdxRef.current - 1);
+        if (prevIdx !== activeNavIdxRef.current) {
+          e.preventDefault();
+          scrollToChapter(ids[prevIdx]);
+        }
+      }
     };
 
     updateScrollAndRealms();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (snapTimer) window.clearTimeout(snapTimer);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
 
@@ -278,11 +344,22 @@ export function App() {
 
   const scrollToChapter = (id: string) => {
     soundEngine.playClick();
+    programmaticScrollRef.current = Date.now() + 900;
+    setScrollHelpOpen(false);
     setTransitionVeil(true);
     window.setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
       window.setTimeout(() => setTransitionVeil(false), 450);
-    }, 110);
+    }, 90);
+  };
+
+  const stepChapter = (delta: -1 | 1) => {
+    const idx = NAV_ITEMS.findIndex((item) => item.id === activeNav);
+    const cur = idx >= 0 ? idx : 0;
+    const next = Math.max(0, Math.min(NAV_ITEMS.length - 1, cur + delta));
+    if (next !== cur) {
+      scrollToChapter(NAV_ITEMS[next].id);
+    }
   };
 
   const handleSelectVaultZone = (zoneId: string) => {
@@ -380,8 +457,19 @@ export function App() {
         </div>
       </header>
 
-      {/* Right-Edge Vertical Chapter Progress Rail */}
-      <aside className="chapter-rail" aria-label="Chapter Progress">
+      {/* Right-Edge Vertical Chapter Progress Rail + Scroll Help */}
+      <aside className="chapter-rail" aria-label="Chapter Progress and Scroll Help">
+        <button
+          type="button"
+          className="rail-icon-btn hoverable"
+          onClick={() => stepChapter(-1)}
+          disabled={activeNav === NAV_ITEMS[0].id}
+          title="Previous Realm (↑)"
+          aria-label="Previous Realm"
+        >
+          <ArrowUp size={13} />
+        </button>
+
         {NAV_ITEMS.map((item, idx) => {
           const isActive = activeNav === item.id;
           return (
@@ -398,6 +486,95 @@ export function App() {
             </button>
           );
         })}
+
+        <button
+          type="button"
+          className="rail-icon-btn hoverable"
+          onClick={() => stepChapter(1)}
+          disabled={activeNav === NAV_ITEMS[NAV_ITEMS.length - 1].id}
+          title="Next Realm (↓)"
+          aria-label="Next Realm"
+        >
+          <ArrowDown size={13} />
+        </button>
+
+        <div className="rail-utility-row">
+          <button
+            type="button"
+            className={`rail-icon-btn hoverable ${autoSnap ? 'is-toggled' : ''}`}
+            onClick={() => {
+              soundEngine.playClick();
+              setAutoSnap((prev) => !prev);
+            }}
+            title={autoSnap ? 'Smart Realm Snap: ON' : 'Smart Realm Snap: OFF'}
+            aria-label="Toggle Smart Realm Snap"
+          >
+            <Magnet size={13} />
+          </button>
+
+          <button
+            type="button"
+            className={`rail-icon-btn rail-help-btn hoverable ${scrollHelpOpen ? 'is-toggled' : ''}`}
+            onClick={() => {
+              soundEngine.playClick();
+              setScrollHelpOpen((prev) => !prev);
+            }}
+            title="Scroll & Navigation Help (?)"
+            aria-label="Toggle Scroll Help"
+            aria-expanded={scrollHelpOpen}
+          >
+            <HelpCircle size={13} />
+          </button>
+        </div>
+
+        <AnimatePresence>
+          {scrollHelpOpen && (
+            <motion.div
+              className="scroll-help-popover"
+              initial={{ opacity: 0, x: 10, scale: 0.96 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 8, scale: 0.96 }}
+              transition={{ duration: 0.22, ease: GRAND_EASE }}
+            >
+              <div className="scroll-help-head">
+                <span>NAVIGATION GUIDE</span>
+                <button
+                  type="button"
+                  className="scroll-help-close hoverable"
+                  onClick={() => setScrollHelpOpen(false)}
+                  aria-label="Close scroll help"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <ul className="scroll-help-list">
+                <li>
+                  <kbd>Wheel</kbd>
+                  <span>Portal glide between realms</span>
+                </li>
+                <li>
+                  <kbd>↑ / ↓</kbd>
+                  <span>Step clean Prev / Next realm</span>
+                </li>
+                <li>
+                  <kbd>1 – 6</kbd>
+                  <span>Jump directly to any realm</span>
+                </li>
+              </ul>
+              <button
+                type="button"
+                className={`scroll-snap-status hoverable ${autoSnap ? 'is-on' : ''}`}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setAutoSnap((prev) => !prev);
+                }}
+              >
+                <Magnet size={12} />
+                <span>Smart Realm Snap: {autoSnap ? 'ON' : 'OFF'}</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </aside>
 
       {/* 3D Scene Hotspot Toast */}

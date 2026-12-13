@@ -90,6 +90,7 @@ const RibbonParticleField: React.FC<{
       uTime: { value: 0 },
       uMouse: { value: new THREE.Vector2(0, 0) },
       uCyberMix: { value: 0 },
+      uPortalWarp: { value: 0 },
     }),
     []
   );
@@ -109,10 +110,17 @@ const RibbonParticleField: React.FC<{
     );
     const p = scrollRef.current;
     const cyber = chapterWeight(p, 0.5, 1.0, 2.5, 3.3);
+    const frac = Math.max(0, p) - Math.floor(Math.max(0, p));
+    const warp = Math.pow(Math.sin(frac * Math.PI), 1.6);
     matRef.current.uniforms.uCyberMix.value = THREE.MathUtils.lerp(
       matRef.current.uniforms.uCyberMix.value,
       cyber,
       0.08
+    );
+    matRef.current.uniforms.uPortalWarp.value = THREE.MathUtils.lerp(
+      matRef.current.uniforms.uPortalWarp.value,
+      warp,
+      0.12
     );
   });
 
@@ -132,6 +140,7 @@ const RibbonParticleField: React.FC<{
         vertexShader={`
           uniform float uTime;
           uniform vec2 uMouse;
+          uniform float uPortalWarp;
           attribute float aOffset;
           attribute float aBand;
           varying float vAlpha;
@@ -142,6 +151,7 @@ const RibbonParticleField: React.FC<{
             float wave = sin(uTime * 0.42 + aOffset + pos.x * 0.35);
             pos.y += wave * 0.48;
             pos.x += cos(uTime * 0.28 + aOffset) * 0.25;
+            pos.z += uPortalWarp * (2.6 + fract(aOffset) * 2.4);
 
             float d = distance(pos.xy, uMouse);
             if (d < 2.8) {
@@ -153,8 +163,8 @@ const RibbonParticleField: React.FC<{
 
             vec4 mv = modelViewMatrix * vec4(pos, 1.0);
             gl_Position = projectionMatrix * mv;
-            gl_PointSize = clamp((22.0 / -mv.z) * (0.75 + 0.45 * sin(uTime * 1.3 + aOffset)), 1.5, 8.0);
-            vAlpha = 0.2 + 0.26 * (0.5 + 0.5 * sin(uTime * 0.9 + aOffset));
+            gl_PointSize = clamp((22.0 / -mv.z) * (0.75 + 0.45 * sin(uTime * 1.3 + aOffset) + uPortalWarp * 0.55), 1.5, 9.5);
+            vAlpha = (0.2 + 0.26 * (0.5 + 0.5 * sin(uTime * 0.9 + aOffset))) * (1.0 + uPortalWarp * 0.75);
             vBand = aBand;
           }
         `}
@@ -306,9 +316,9 @@ const SurrealAtmosphere: React.FC<{
         />
       </points>
 
-      {/* Flowing Liquid Silk Aurora Canopy Shader */}
-      <mesh position={[0, 1.2, -16]}>
-        <planeGeometry args={[46, 26, 1, 1]} />
+      {/* Flowing Liquid Silk Aurora Canopy Shader (giant 4-edge faded field -> zero visible edges at any angle) */}
+      <mesh position={[0, 1.5, -36]}>
+        <planeGeometry args={[220, 120, 1, 1]} />
         <shaderMaterial
           ref={auroraMatRef}
           transparent
@@ -331,12 +341,13 @@ const SurrealAtmosphere: React.FC<{
 
             void main() {
               vec2 uv = vUv;
-              float wave1 = sin(uv.x * 4.5 + uTime * 0.28 + uMouse.x * 0.6) * cos(uv.y * 3.2 - uTime * 0.22);
-              float wave2 = sin(uv.x * 7.5 - uTime * 0.36 + uv.y * 2.5) * 0.5;
+              float wave1 = sin(uv.x * 7.5 + uTime * 0.28 + uMouse.x * 0.5) * cos(uv.y * 5.0 - uTime * 0.22);
+              float wave2 = sin(uv.x * 12.0 - uTime * 0.36 + uv.y * 4.0) * 0.5;
               float ribbon = smoothstep(0.18, 0.85, 0.5 + 0.5 * (wave1 * 0.65 + wave2 * 0.35));
 
-              float horizon = exp(-pow((uv.y - 0.52 - uMouse.y * 0.06) * 2.6, 2.0));
-              float sideFade = smoothstep(0.0, 0.28, uv.x) * smoothstep(1.0, 0.72, uv.x);
+              float horizon = exp(-pow((uv.y - 0.52 - uMouse.y * 0.04) * 3.4, 2.0));
+              float vertFade = smoothstep(0.0, 0.3, uv.y) * smoothstep(1.0, 0.7, uv.y);
+              float sideFade = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x);
 
               vec3 goldAurora = vec3(0.76, 0.54, 0.22);
               vec3 cyberAurora = vec3(0.18, 0.62, 0.92);
@@ -345,7 +356,7 @@ const SurrealAtmosphere: React.FC<{
               float cosmicShift = clamp(sin(uRealmMix * 1.15) * 0.5 + 0.5, 0.0, 1.0);
               vec3 col = mix(goldAurora, mix(cyberAurora, violetAurora, cosmicShift * 0.55), uv.x * 0.65 + wave2 * 0.35);
 
-              float alpha = ribbon * horizon * sideFade * (uLightMode > 0.5 ? 0.1 : 0.22);
+              float alpha = ribbon * horizon * vertFade * sideFade * (uLightMode > 0.5 ? 0.09 : 0.2);
               gl_FragColor = vec4(col, alpha);
             }
           `}
@@ -361,10 +372,20 @@ const PortraitChapter3D: React.FC<{
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
 }> = ({ scrollRef, pointerRef }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const auraMatRef = useRef<THREE.ShaderMaterial>(null);
+  const auraMeshRef = useRef<THREE.Mesh>(null);
   const matRef = useRef<THREE.MeshStandardMaterial>(null);
   const cursorLightRef = useRef<THREE.PointLight>(null);
   const baseLightRef = useRef<THREE.AmbientLight>(null);
   const frontLightRef = useRef<THREE.DirectionalLight>(null);
+
+  const auraUniforms = useMemo(
+    () => ({
+      uFade: { value: 1 },
+      uTime: { value: 0 },
+    }),
+    []
+  );
 
   const [albedoTex, depthTex, normalTex] = useMemo(() => {
     const loader = new THREE.TextureLoader();
@@ -375,24 +396,39 @@ const PortraitChapter3D: React.FC<{
     return [albedo, depth, normal];
   }, []);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const p = scrollRef.current;
     const px = pointerRef.current.x;
     const py = pointerRef.current.y;
 
-    const fade = 1 - THREE.MathUtils.smoothstep(p, 0.14, 0.72);
-    const visible = fade > 0.01;
+    const fade = 1 - THREE.MathUtils.smoothstep(p, 0.14, 0.68);
+    const exitEase = 1 - fade;
+    const visible = fade > 0.008;
 
     if (groupRef.current) {
       groupRef.current.visible = visible;
-      groupRef.current.rotation.set(0, 0, 0);
-      groupRef.current.position.set(0.62, -0.34 + (1 - fade) * 0.65, -(1 - fade) * 1.8);
-      const sc = 0.88 * (1 - (1 - fade) * 0.16);
+      groupRef.current.rotation.set(exitEase * 0.08, -exitEase * 0.14, 0);
+      groupRef.current.position.set(
+        0.62 - exitEase * 0.38,
+        -0.34 + exitEase * 0.58,
+        -exitEase * 2.2
+      );
+      const sc = 0.88 * (1 - exitEase * 0.22);
       groupRef.current.scale.set(sc, sc, sc);
     }
 
     if (matRef.current) {
-      matRef.current.opacity = fade;
+      matRef.current.opacity = fade * fade;
+    }
+
+    if (auraMatRef.current) {
+      auraMatRef.current.uniforms.uFade.value = fade;
+      auraMatRef.current.uniforms.uTime.value = clock.getElapsedTime();
+    }
+
+    if (auraMeshRef.current) {
+      const auraScale = 1 + exitEase * 0.65;
+      auraMeshRef.current.scale.set(auraScale, auraScale, 1);
     }
 
     if (baseLightRef.current) baseLightRef.current.intensity = 1.15 * fade;
@@ -447,9 +483,11 @@ const PortraitChapter3D: React.FC<{
         </mesh>
 
         {/* Soft Volumetric Sanctuary Aura behind Portrait */}
-        <mesh position={[0, 0.12, -0.58]}>
+        <mesh ref={auraMeshRef} position={[0, 0.12, -0.58]}>
           <planeGeometry args={[4.4, 4.4]} />
           <shaderMaterial
+            ref={auraMatRef}
+            uniforms={auraUniforms}
             transparent
             depthWrite={false}
             blending={THREE.AdditiveBlending}
@@ -461,10 +499,13 @@ const PortraitChapter3D: React.FC<{
               }
             `}
             fragmentShader={`
+              uniform float uFade;
+              uniform float uTime;
               varying vec2 vUv;
               void main() {
                 float d = length(vUv - vec2(0.5)) * 2.0;
-                float glow = exp(-d * d * 3.8) * 0.24;
+                float breathe = 0.94 + 0.06 * sin(uTime * 1.1);
+                float glow = exp(-d * d * 3.8) * 0.24 * breathe * uFade;
                 vec3 col = vec3(0.76, 0.56, 0.26);
                 gl_FragColor = vec4(col, glow * smoothstep(1.0, 0.2, d));
               }
@@ -477,79 +518,8 @@ const PortraitChapter3D: React.FC<{
 };
 
 // === ACT II: CYBER LAND — PROFESSIONAL KALI LINUX WORKSTATION & FIBER TOPOLOGY ===
-function drawKaliDragon(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-
-  // Subtle dark optical backing so the white Kali dragon reads cleanly over matrix columns
-  const mask = ctx.createRadialGradient(0, 0, 12, 0, 0, 96);
-  mask.addColorStop(0, 'rgba(3, 6, 5, 0.88)');
-  mask.addColorStop(0.62, 'rgba(3, 6, 5, 0.58)');
-  mask.addColorStop(1, 'rgba(3, 6, 5, 0)');
-  ctx.fillStyle = mask;
-  ctx.beginPath();
-  ctx.arc(0, 0, 96, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#ffffff';
-  ctx.shadowColor = 'rgba(255, 255, 255, 0.55)';
-  ctx.shadowBlur = 14;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Stylized Kali Dragon S-curve spine, swept wings, horned head & sweeping tail
-  ctx.beginPath();
-  ctx.moveTo(-4, -52);
-  ctx.bezierCurveTo(18, -56, 36, -42, 32, -22);
-  ctx.bezierCurveTo(28, -8, 12, -2, 8, 8);
-  ctx.bezierCurveTo(4, 20, 26, 28, 48, 44);
-  ctx.bezierCurveTo(22, 36, 4, 28, -4, 16);
-  ctx.bezierCurveTo(-10, 8, -4, -4, 8, -14);
-  ctx.bezierCurveTo(18, -24, 14, -40, -4, -42);
-  ctx.lineTo(-16, -46);
-  ctx.closePath();
-  ctx.fill();
-
-  // Swept dragon wing blade (left-upper arc)
-  ctx.beginPath();
-  ctx.moveTo(-8, -16);
-  ctx.bezierCurveTo(-36, -38, -64, -30, -72, -10);
-  ctx.bezierCurveTo(-50, -18, -32, -14, -20, -2);
-  ctx.bezierCurveTo(-40, -4, -58, 6, -62, 22);
-  ctx.bezierCurveTo(-42, 12, -26, 10, -10, 12);
-  ctx.closePath();
-  ctx.fill();
-
-  // Sharp Kali dragon jaw & crest horn
-  ctx.beginPath();
-  ctx.moveTo(-2, -52);
-  ctx.lineTo(-22, -62);
-  ctx.lineTo(-10, -45);
-  ctx.lineTo(-28, -42);
-  ctx.lineTo(-8, -36);
-  ctx.closePath();
-  ctx.fill();
-
-  // Trailing lower tail sweep
-  ctx.beginPath();
-  ctx.moveTo(-6, 16);
-  ctx.bezierCurveTo(-18, 34, -8, 54, 18, 62);
-  ctx.bezierCurveTo(2, 50, -2, 36, 6, 22);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.font = '600 10px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('K A L I   L I N U X', 0, 82);
-  ctx.restore();
-}
-
 function useCmatrixKaliTexture() {
-  const { canvas, texture, drops, chars } = useMemo(() => {
+  const { canvas, texture, drops, chars, kaliImg } = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 768;
     c.height = 432;
@@ -563,7 +533,9 @@ function useCmatrixKaliTexture() {
       cyan: i % 9 === 0,
     }));
     const glyphPool = '01ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾊﾋﾌﾍﾎﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛ#$%@*+';
-    return { canvas: c, texture: t, drops: d, chars: glyphPool };
+    const img = new Image();
+    img.src = './kali-dragon.png';
+    return { canvas: c, texture: t, drops: d, chars: glyphPool, kaliImg: img };
   }, []);
 
   useFrame((_, delta) => {
@@ -601,8 +573,27 @@ function useCmatrixKaliTexture() {
       }
     });
 
-    // Centered crisp white Kali Linux dragon logo sitting cleanly atop the cmatrix stream
-    drawKaliDragon(ctx, canvas.width * 0.5, canvas.height * 0.48, 1.18);
+    // Centered crisp cutout of the user's white Kali Linux dragon image on top of cmatrix
+    if (kaliImg.complete && kaliImg.naturalWidth > 0) {
+      const cx = canvas.width * 0.5;
+      const cy = canvas.height * 0.49;
+      const mask = ctx.createRadialGradient(cx, cy, 18, cx, cy, 155);
+      mask.addColorStop(0, 'rgba(3, 7, 5, 0.84)');
+      mask.addColorStop(0.6, 'rgba(3, 7, 5, 0.48)');
+      mask.addColorStop(1, 'rgba(3, 7, 5, 0)');
+      ctx.fillStyle = mask;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 155, 0, Math.PI * 2);
+      ctx.fill();
+
+      const drawW = 248;
+      const drawH = (kaliImg.naturalHeight / kaliImg.naturalWidth) * drawW;
+      ctx.save();
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
+      ctx.shadowBlur = 12;
+      ctx.drawImage(kaliImg, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+      ctx.restore();
+    }
 
     texture.needsUpdate = true;
   });
@@ -782,34 +773,35 @@ const CyberLandChapter3D: React.FC<{
     const t = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
-    const w = chapterWeight(p, 0.35, 0.88, 1.48, 1.92);
+    const w = chapterWeight(p, 0.35, 0.88, 1.38, 1.9);
+    const exitToSpace = THREE.MathUtils.smoothstep(p, 1.38, 1.9);
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      rootRef.current.position.set(0, THREE.MathUtils.lerp(-1.1, 0.06, w), 0);
-      const sc = THREE.MathUtils.lerp(0.74, 1.0, w);
+      const enterLift = THREE.MathUtils.lerp(-1.15, 0.06, THREE.MathUtils.smoothstep(p, 0.35, 0.88));
+      rootRef.current.position.set(0, enterLift + exitToSpace * 2.15, -exitToSpace * 2.6);
+      const sc = THREE.MathUtils.lerp(0.72, 1.0, w) * (1 - exitToSpace * 0.32);
       rootRef.current.scale.set(sc, sc, sc);
     }
 
     if (groupRef.current) {
       groupRef.current.rotation.y = cyberFocusKey
         ? THREE.MathUtils.lerp(groupRef.current.rotation.y, 0, 0.08)
-        : Math.sin(t * 0.2) * 0.06 + pointerRef.current.x * 0.065;
+        : Math.sin(t * 0.2) * 0.055 + pointerRef.current.x * 0.065 + exitToSpace * 0.55;
     }
 
     fanRefs.current.forEach((fan) => {
       if (fan) fan.rotation.z -= dt * 7.5;
     });
 
-    fiberMatsRef.current.forEach((mat, idx) => {
+    fiberMatsRef.current.forEach((mat) => {
       if (mat) {
         mat.uniforms.uTime.value = t;
         mat.uniforms.uHighlight.value = THREE.MathUtils.lerp(
           mat.uniforms.uHighlight.value,
-          cyberFocusKey === 'logs' ? 1.45 : 1.0,
+          cyberFocusKey === 'logs' ? 1.55 : 1.0 + exitToSpace * 0.75,
           0.08
         );
-        void idx;
       }
     });
 
@@ -828,54 +820,110 @@ const CyberLandChapter3D: React.FC<{
 
   return (
     <group ref={rootRef}>
-      <ambientLight intensity={isDark ? 1.05 : 1.25} />
-      <directionalLight position={[5, 9, 6]} intensity={1.7} color="#fff7eb" />
-      <pointLight position={[-2.4, 3.2, 2.8]} intensity={2.2} color={GOLD_LIGHT} distance={14} />
-      <pointLight position={[2.2, 2.0, 1.8]} intensity={1.9} color={CYBER_ACCENT} distance={12} />
+      <ambientLight intensity={isDark ? 1.18 : 1.25} />
+      <directionalLight position={[5, 9, 6]} intensity={1.95} color="#fff7eb" />
+      <pointLight position={[-2.4, 3.2, 2.8]} intensity={2.4} color={GOLD_LIGHT} distance={14} />
+      <pointLight position={[2.2, 2.0, 1.8]} intensity={2.1} color={CYBER_ACCENT} distance={12} />
+      <pointLight position={[0.15, 0.92, 1.45]} intensity={1.45} color="#e7d3b0" distance={5.2} />
 
-      <Float speed={0.95} rotationIntensity={0.02} floatIntensity={0.14}>
+      <Float speed={0.95} rotationIntensity={0.018} floatIntensity={0.12}>
         <group ref={groupRef} position={[0, -0.35, 0]}>
-          {/* Minimalist Brushed-Carbon Desktop Workstation (Zero Perimeter Borders) */}
+          {/* Architectural Cantilevered Carbon & Titanium Workstation */}
           <group position={[0.14, 0.16, -0.04]}>
+            {/* Sculpted Multi-Tier Carbon Desk Slab */}
             <mesh position={[0, 0.72, 0]}>
-              <boxGeometry args={[2.56, 0.048, 1.06]} />
-              <meshPhysicalMaterial color="#12100f" roughness={0.28} metalness={0.62} clearcoat={0.55} />
+              <boxGeometry args={[2.62, 0.042, 1.08]} />
+              <meshPhysicalMaterial color="#211e1b" roughness={0.24} metalness={0.72} clearcoat={0.72} />
             </mesh>
-            <mesh position={[0, 0.72, 0.534]}>
-              <boxGeometry args={[2.54, 0.012, 0.008]} />
-              <meshBasicMaterial color={GOLD} />
+            {/* Precision Champagne-Gold Front & Side Bevel Trim */}
+            <mesh position={[0, 0.722, 0.544]}>
+              <boxGeometry args={[2.62, 0.012, 0.01]} />
+              <meshBasicMaterial color={GOLD_LIGHT} />
             </mesh>
-            {[
-              [-1.16, 0.36, -0.44],
-              [1.16, 0.36, -0.44],
-              [-1.16, 0.36, 0.44],
-              [1.16, 0.36, 0.44],
-            ].map(([x, y, z], idx) => (
-              <mesh key={idx} position={[x, y, z]}>
-                <boxGeometry args={[0.044, 0.68, 0.044]} />
-                <meshStandardMaterial color="#191614" metalness={0.78} roughness={0.26} />
-              </mesh>
+            {/* Under-Slab Soft Telemetry Glow Strip */}
+            <mesh position={[0, 0.696, 0.34]}>
+              <boxGeometry args={[2.32, 0.005, 0.012]} />
+              <meshBasicMaterial color={CYBER_ACCENT} transparent opacity={0.55} />
+            </mesh>
+            {/* Acoustic Textured Desk Mat */}
+            <mesh position={[-0.22, 0.744, 0.22]}>
+              <boxGeometry args={[1.18, 0.006, 0.44]} />
+              <meshStandardMaterial color="#131317" roughness={0.78} metalness={0.18} />
+            </mesh>
+
+            {/* Cantilevered Aluminum Underframe Cradle & Cable Spine (No stick legs) */}
+            <mesh position={[0, 0.675, -0.18]}>
+              <boxGeometry args={[2.22, 0.045, 0.54]} />
+              <meshStandardMaterial color="#2a2521" metalness={0.84} roughness={0.25} />
+            </mesh>
+            {[-0.88, 0.88].map((px, pi) => (
+              <group key={pi} position={[px, 0.62, -0.12]}>
+                <mesh>
+                  <cylinderGeometry args={[0.16, 0.22, 0.055, 6]} />
+                  <meshStandardMaterial color="#2e2924" metalness={0.86} roughness={0.22} />
+                </mesh>
+                <mesh position={[0, -0.032, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <ringGeometry args={[0.08, 0.145, 24]} />
+                  <meshBasicMaterial
+                    color={pi === 0 ? GOLD_LIGHT : CYBER_ACCENT}
+                    transparent
+                    opacity={0.58}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              </group>
             ))}
 
-            {/* Primary Ultrawide Display: Full-Screen Cmatrix + Centered White Kali Linux Logo */}
+            {/* Articulated Rear Dual-Monitor Steel Gimbal Arm */}
+            <mesh position={[-0.45, 0.94, -0.44]}>
+              <cylinderGeometry args={[0.028, 0.036, 0.46, 12]} />
+              <meshStandardMaterial color="#38312c" metalness={0.88} roughness={0.2} />
+            </mesh>
+            <mesh position={[-0.64, 1.14, -0.36]} rotation={[0.18, 0.45, 0]}>
+              <boxGeometry args={[1.05, 0.034, 0.04]} />
+              <meshStandardMaterial color="#2f2925" metalness={0.84} roughness={0.22} />
+            </mesh>
+
+            {/* Left & Right Minimalist Reference Studio Speakers */}
+            {[
+              [-1.08, 0.85, -0.38, 0.24],
+              [0.54, 0.85, -0.38, -0.24],
+            ].map(([sx, sy, sz, sRot], si) => (
+              <group key={si} position={[sx, sy, sz]} rotation={[0, sRot, 0]}>
+                <mesh>
+                  <boxGeometry args={[0.14, 0.22, 0.16]} />
+                  <meshPhysicalMaterial color="#221e1b" roughness={0.28} metalness={0.56} />
+                </mesh>
+                <mesh position={[0, -0.03, 0.082]}>
+                  <torusGeometry args={[0.042, 0.006, 8, 24]} />
+                  <meshBasicMaterial color={GOLD_LIGHT} />
+                </mesh>
+                <mesh position={[0, 0.055, 0.082]}>
+                  <sphereGeometry args={[0.018, 12, 12]} />
+                  <meshBasicMaterial color={CYBER_ACCENT} />
+                </mesh>
+              </group>
+            ))}
+
+            {/* Primary Ultrawide Display: Full-Screen Cmatrix + Official Cutout White Kali Dragon */}
             <group
               position={[-0.18, 1.24, -0.22]}
               onClick={() => pick('desk', 'Kali Linux Wayland Workspace — Cmatrix Kernel Shell')}
             >
-              <mesh position={[0, -0.32, -0.05]}>
-                <cylinderGeometry args={[0.036, 0.05, 0.38, 12]} />
-                <meshStandardMaterial color="#2a2420" metalness={0.82} roughness={0.22} />
-              </mesh>
-              <mesh position={[0, -0.48, 0]}>
-                <boxGeometry args={[0.42, 0.018, 0.2]} />
-                <meshStandardMaterial color="#1b1715" metalness={0.78} roughness={0.22} />
+              <mesh position={[0, -0.34, -0.14]}>
+                <boxGeometry args={[0.16, 0.26, 0.06]} />
+                <meshStandardMaterial color="#26211e" metalness={0.84} roughness={0.2} />
               </mesh>
               <mesh>
-                <boxGeometry args={[1.64, 0.92, 0.04]} />
-                <meshStandardMaterial color="#0d0c0c" roughness={0.24} metalness={0.72} />
+                <boxGeometry args={[1.66, 0.94, 0.036]} />
+                <meshPhysicalMaterial color="#0c0c0e" roughness={0.2} metalness={0.78} clearcoat={0.4} />
               </mesh>
-              <mesh position={[0, 0, 0.024]}>
-                <planeGeometry args={[1.56, 0.86]} />
+              <mesh position={[0, 0, -0.024]}>
+                <boxGeometry args={[1.38, 0.62, 0.01]} />
+                <meshBasicMaterial color="#0d2c28" transparent opacity={0.35} />
+              </mesh>
+              <mesh position={[0, 0, 0.022]}>
+                <planeGeometry args={[1.58, 0.87]} />
                 <meshBasicMaterial map={kaliCmatrixTex} />
               </mesh>
             </group>
@@ -886,15 +934,11 @@ const CyberLandChapter3D: React.FC<{
               rotation={[0, 0.38, 0]}
               onClick={() => pick('logs', 'Fiber Telemetry Bus & Suricata EVE Pipeline')}
             >
-              <mesh position={[0, -0.32, -0.04]}>
-                <cylinderGeometry args={[0.026, 0.038, 0.34, 10]} />
-                <meshStandardMaterial color="#2a2420" metalness={0.8} roughness={0.22} />
-              </mesh>
               <mesh>
-                <boxGeometry args={[0.5, 0.78, 0.036]} />
-                <meshStandardMaterial color="#0d0c0c" roughness={0.25} metalness={0.7} />
+                <boxGeometry args={[0.5, 0.78, 0.032]} />
+                <meshStandardMaterial color="#0d0c0c" roughness={0.24} metalness={0.72} />
               </mesh>
-              <mesh position={[0, 0, 0.022]}>
+              <mesh position={[0, 0, 0.02]}>
                 <planeGeometry args={[0.45, 0.71]} />
                 <meshBasicMaterial map={logScreenTex} />
               </mesh>
@@ -902,7 +946,7 @@ const CyberLandChapter3D: React.FC<{
 
             {/* Tempered-Glass Desktop PC CPU Tower (GPU + Cooling Fans + RAM Bars) */}
             <group
-              position={[0.88, 1.06, -0.05]}
+              position={[0.92, 1.06, -0.04]}
               rotation={[0, -0.26, 0]}
               onClick={() => pick('cpu', 'Workstation PC Tower: Dual-Boot Kali & Hardware Acceleration')}
             >
@@ -1115,6 +1159,7 @@ const GalaxySolarChapter3D: React.FC<{
   const moonPivotsRef = useRef<Array<THREE.Group | null>>([]);
   const sunRef = useRef<THREE.Mesh>(null);
   const sunMatRef = useRef<THREE.ShaderMaterial>(null);
+  const planetMatsRef = useRef<Array<THREE.ShaderMaterial | null>>([]);
   const asteroidRef = useRef<THREE.Points>(null);
 
   const { galaxyGeo, asteroidGeo } = useMemo(() => {
@@ -1164,26 +1209,31 @@ const GalaxySolarChapter3D: React.FC<{
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     const p = scrollRef.current;
-    const w = chapterWeight(p, 1.48, 1.92, 2.5, 2.95);
+    const w = chapterWeight(p, 1.38, 1.9, 2.32, 2.86);
+    const exitToLabs = THREE.MathUtils.smoothstep(p, 2.32, 2.86);
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.32, 0.84, w);
+      const enterLift = (1 - THREE.MathUtils.smoothstep(p, 1.38, 1.9)) * -1.4;
+      const sc = THREE.MathUtils.lerp(0.28, 0.84, w) * (1 - exitToLabs * 0.45);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(1.94, 0.1, 0);
-      rootRef.current.rotation.x = 0.44 + pointerRef.current.y * 0.14;
-      rootRef.current.rotation.y = pointerRef.current.x * 0.22;
+      rootRef.current.position.set(1.94, 0.1 + enterLift, -exitToLabs * 2.4);
+      rootRef.current.rotation.x = 0.44 + pointerRef.current.y * 0.14 - exitToLabs * 0.28;
+      rootRef.current.rotation.y = pointerRef.current.x * 0.22 + exitToLabs * 0.75;
     }
 
-    if (galaxyRef.current) galaxyRef.current.rotation.y = t * 0.05;
+    if (galaxyRef.current) galaxyRef.current.rotation.y = t * 0.05 + exitToLabs * 1.1;
     if (asteroidRef.current) asteroidRef.current.rotation.y = -t * 0.08;
     if (sunRef.current) sunRef.current.scale.setScalar(1 + Math.sin(t * 1.8) * 0.045);
     if (sunMatRef.current) sunMatRef.current.uniforms.uTime.value = t;
+    planetMatsRef.current.forEach((mat) => {
+      if (mat) mat.uniforms.uTime.value = t;
+    });
 
     pivotsRef.current.forEach((pivot, idx) => {
       if (!pivot) return;
       const spec = DOMAIN_PLANETS[idx];
-      pivot.rotation.y = t * spec.speed * 0.45 + idx * 1.3;
+      pivot.rotation.y = t * spec.speed * 0.45 + idx * 1.3 + exitToLabs * 1.4;
     });
     moonPivotsRef.current.forEach((mp, idx) => {
       if (mp) mp.rotation.y = t * (1.8 + idx * 0.45);
@@ -1253,14 +1303,14 @@ const GalaxySolarChapter3D: React.FC<{
         <pointsMaterial size={0.032} color={GOLD_LIGHT} transparent opacity={0.7} />
       </points>
 
-      {/* 5 Orbiting Security Domain Planets + Moons */}
+      {/* 5 Blender-Grade Procedural Shader Security Domain Planets + Atmospheric Scattering + Multi-Band Rings */}
       {DOMAIN_PLANETS.map((pl, idx) => {
         const active = focusedDomainIdx === idx;
         return (
           <group key={idx}>
             <mesh rotation={[Math.PI / 2 + pl.zTilt, 0, 0]}>
-              <torusGeometry args={[pl.orbit, active ? 0.016 : 0.006, 8, 96]} />
-              <meshBasicMaterial color={active ? pl.color : GOLD_LIGHT} transparent opacity={active ? 0.85 : 0.24} />
+              <torusGeometry args={[pl.orbit, active ? 0.016 : 0.0055, 8, 96]} />
+              <meshBasicMaterial color={active ? pl.color : GOLD_LIGHT} transparent opacity={active ? 0.85 : 0.22} />
             </mesh>
             <group
               ref={(el) => {
@@ -1276,36 +1326,188 @@ const GalaxySolarChapter3D: React.FC<{
                   onSelectDomain(idx);
                 }}
               >
+                {/* Detailed Procedural Planetary Surface Shader */}
                 <mesh scale={active ? 1.32 : 1}>
-                  <sphereGeometry args={[pl.size, 24, 24]} />
-                  <meshStandardMaterial
-                    color={pl.color}
-                    emissive={pl.color}
-                    emissiveIntensity={active ? 0.85 : 0.25}
-                    roughness={0.35}
-                    metalness={0.4}
+                  <sphereGeometry args={[pl.size, 40, 40]} />
+                  <shaderMaterial
+                    ref={(el) => {
+                      planetMatsRef.current[idx] = el;
+                    }}
+                    uniforms={{
+                      uTime: { value: 0 },
+                      uColor: { value: new THREE.Color(pl.color) },
+                      uPlanetIdx: { value: idx },
+                      uActive: { value: active ? 1.0 : 0.0 },
+                    }}
+                    vertexShader={`
+                      varying vec3 vObjPos;
+                      varying vec3 vNormal;
+                      varying vec3 vView;
+                      varying vec3 vWorldPos;
+                      void main() {
+                        vObjPos = normalize(position);
+                        vec4 wp = modelMatrix * vec4(position, 1.0);
+                        vWorldPos = wp.xyz;
+                        vec4 mv = viewMatrix * wp;
+                        vView = -mv.xyz;
+                        vNormal = normalize(normalMatrix * normal);
+                        gl_Position = projectionMatrix * mv;
+                      }
+                    `}
+                    fragmentShader={`
+                      uniform float uTime;
+                      uniform vec3 uColor;
+                      uniform float uPlanetIdx;
+                      uniform float uActive;
+                      varying vec3 vObjPos;
+                      varying vec3 vNormal;
+                      varying vec3 vView;
+                      varying vec3 vWorldPos;
+
+                      float hash(vec3 p) {
+                        p = fract(p * 0.3183099 + 0.1);
+                        p *= 17.0;
+                        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+                      }
+
+                      float noise3(vec3 x) {
+                        vec3 i = floor(x);
+                        vec3 f = fract(x);
+                        f = f * f * (3.0 - 2.0 * f);
+                        return mix(
+                          mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                              mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+                          mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                              mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+                          f.z
+                        );
+                      }
+
+                      void main() {
+                        vec3 N = normalize(vNormal);
+                        vec3 V = normalize(vView);
+                        // Sun direction points radially inward from planet center toward origin (approx world space)
+                        vec3 L = normalize(vec3(-0.7, 0.45, 0.55));
+                        float diff = max(dot(N, L), 0.08);
+                        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+                        float spin = uTime * (0.28 + uPlanetIdx * 0.05);
+                        vec3 p = vec3(
+                          vObjPos.x * cos(spin) - vObjPos.z * sin(spin),
+                          vObjPos.y,
+                          vObjPos.x * sin(spin) + vObjPos.z * cos(spin)
+                        );
+
+                        float n1 = noise3(p * 4.2);
+                        float n2 = noise3(p * 9.5 + n1 * 1.4);
+                        float bands = 0.5 + 0.5 * sin(p.y * (10.0 + uPlanetIdx * 3.0) + n1 * 2.8);
+
+                        vec3 deepCol = uColor * 0.24;
+                        vec3 midCol = uColor * 0.85;
+                        vec3 highlightCol = mix(uColor, vec3(1.0, 0.96, 0.88), 0.48);
+
+                        float pattern = mix(bands, n2, uPlanetIdx == 4.0 ? 0.72 : 0.42);
+                        vec3 surf = mix(deepCol, midCol, smoothstep(0.25, 0.75, pattern));
+                        surf = mix(surf, highlightCol, smoothstep(0.68, 0.94, n2));
+
+                        // Tectonic magma/aurora fissures on SOC & AppSec worlds
+                        float vein = smoothstep(0.06, 0.0, abs(n1 - n2));
+                        surf += uColor * vein * (0.45 + uActive * 0.65);
+
+                        // Ocean specular sheen on banded & biosphere worlds
+                        vec3 H = normalize(L + V);
+                        float spec = pow(max(dot(N, H), 0.0), 42.0) * 0.45;
+
+                        vec3 lit = surf * (0.22 + diff * 1.15) + highlightCol * spec;
+                        lit += mix(uColor, vec3(0.95, 0.98, 1.0), 0.35) * fresnel * (0.72 + uActive * 0.55);
+
+                        gl_FragColor = vec4(lit, 1.0);
+                      }
+                    `}
                   />
                 </mesh>
-                {active && (
-                  <mesh>
-                    <sphereGeometry args={[pl.size * 1.65, 20, 20]} />
-                    <meshBasicMaterial color={pl.color} transparent opacity={0.2} blending={THREE.AdditiveBlending} depthWrite={false} />
-                  </mesh>
-                )}
+
+                {/* Atmospheric Limb Scattering Shell */}
+                <mesh scale={active ? 1.44 : 1.12}>
+                  <sphereGeometry args={[pl.size, 24, 24]} />
+                  <shaderMaterial
+                    transparent
+                    depthWrite={false}
+                    blending={THREE.AdditiveBlending}
+                    side={THREE.BackSide}
+                    uniforms={{
+                      uColor: { value: new THREE.Color(pl.color) },
+                      uActive: { value: active ? 1.0 : 0.45 },
+                    }}
+                    vertexShader={`
+                      varying vec3 vNormal;
+                      varying vec3 vView;
+                      void main() {
+                        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                        vView = -mv.xyz;
+                        vNormal = normalize(normalMatrix * normal);
+                        gl_Position = projectionMatrix * mv;
+                      }
+                    `}
+                    fragmentShader={`
+                      uniform vec3 uColor;
+                      uniform float uActive;
+                      varying vec3 vNormal;
+                      varying vec3 vView;
+                      void main() {
+                        float rim = pow(clamp(dot(normalize(vNormal), normalize(vView)) * -1.0 + 0.45, 0.0, 1.0), 2.5);
+                        gl_FragColor = vec4(uColor * 1.35, rim * (0.24 + uActive * 0.25));
+                      }
+                    `}
+                  />
+                </mesh>
+
+                {/* Concentric Multi-Band Cassini Ring System & Moons */}
                 {pl.ring && (
                   <>
                     <mesh rotation={[Math.PI / 2.6, 0.2, 0]}>
-                      <ringGeometry args={[pl.size * 1.45, pl.size * 2.15, 40]} />
-                      <meshBasicMaterial color={GOLD_LIGHT} transparent opacity={0.55} side={THREE.DoubleSide} />
+                      <ringGeometry args={[pl.size * 1.38, pl.size * 2.38, 64]} />
+                      <shaderMaterial
+                        transparent
+                        depthWrite={false}
+                        side={THREE.DoubleSide}
+                        uniforms={{
+                          uInner: { value: pl.size * 1.38 },
+                          uOuter: { value: pl.size * 2.38 },
+                          uColor: { value: new THREE.Color(pl.color) },
+                        }}
+                        vertexShader={`
+                          varying vec3 vLocal;
+                          void main() {
+                            vLocal = position;
+                            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                          }
+                        `}
+                        fragmentShader={`
+                          uniform float uInner;
+                          uniform float uOuter;
+                          uniform vec3 uColor;
+                          varying vec3 vLocal;
+                          void main() {
+                            float r = length(vLocal.xy);
+                            float t = clamp((r - uInner) / max(0.001, uOuter - uInner), 0.0, 1.0);
+                            float cassini = 1.0 - smoothstep(0.56, 0.62, t) * smoothstep(0.7, 0.64, t);
+                            float bands = 0.55 + 0.45 * sin(t * 36.0) * cos(t * 14.0);
+                            float edge = smoothstep(0.0, 0.14, t) * smoothstep(1.0, 0.82, t);
+                            vec3 col = mix(vec3(0.87, 0.78, 0.62), uColor, 0.45 + 0.35 * sin(t * 12.0));
+                            gl_FragColor = vec4(col, bands * cassini * edge * 0.68);
+                          }
+                        `}
+                      />
                     </mesh>
                     <group
                       ref={(el) => {
                         moonPivotsRef.current[idx] = el;
                       }}
                     >
-                      <mesh position={[pl.size * 2.35, 0.06, 0]}>
-                        <sphereGeometry args={[0.042, 12, 12]} />
-                        <meshStandardMaterial color="#f4efe8" emissive={GOLD_LIGHT} emissiveIntensity={0.6} />
+                      <mesh position={[pl.size * 2.55, 0.06, 0]}>
+                        <sphereGeometry args={[0.044, 16, 16]} />
+                        <meshStandardMaterial color="#f4efe8" emissive={GOLD_LIGHT} emissiveIntensity={0.65} roughness={0.6} />
                       </mesh>
                     </group>
                   </>
@@ -1437,7 +1639,7 @@ const LabsParticleSphereChapter3D: React.FC<{
     const t = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
-    const w = chapterWeight(p, 2.5, 2.95, 3.5, 3.92);
+    const w = chapterWeight(p, 2.28, 2.86, 3.35, 3.86);
 
     const nextShow = w > 0.55;
     if (nextShow !== showCardsRef.current) {
@@ -1446,10 +1648,12 @@ const LabsParticleSphereChapter3D: React.FC<{
     }
 
     if (rootRef.current) {
-      rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.35, 0.98, w);
+      rootRef.current.visible = w > 0.008;
+      const sc = THREE.MathUtils.lerp(0.32, 0.98, w);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(2.02, 0.02, 0);
+      const enterZ = (1 - THREE.MathUtils.smoothstep(p, 2.28, 2.86)) * -1.45;
+      const exitZ = THREE.MathUtils.smoothstep(p, 3.35, 3.86) * -1.35;
+      rootRef.current.position.set(2.02, 0.02, enterZ + exitZ);
       rootRef.current.rotation.y = pointerRef.current.x * 0.24;
       rootRef.current.rotation.x = pointerRef.current.y * 0.14;
     }
@@ -2226,20 +2430,27 @@ const CameraRig: React.FC<{
     const px = pointerRef.current.x;
     const py = pointerRef.current.y;
 
-    const toLand = THREE.MathUtils.smoothstep(p, 0.2, 0.92);
-    const toSpace = THREE.MathUtils.smoothstep(p, 1.48, 1.98);
-    const toLabs = THREE.MathUtils.smoothstep(p, 2.5, 2.98);
-    const toVault = THREE.MathUtils.smoothstep(p, 3.5, 3.98);
-    const toContact = THREE.MathUtils.smoothstep(p, 4.5, 4.98);
+    const toLand = THREE.MathUtils.smoothstep(p, 0.18, 0.92);
+    const toSpace = THREE.MathUtils.smoothstep(p, 1.18, 1.92);
+    const toLabs = THREE.MathUtils.smoothstep(p, 2.22, 2.94);
+    const toVault = THREE.MathUtils.smoothstep(p, 3.24, 3.94);
+    const toContact = THREE.MathUtils.smoothstep(p, 4.24, 4.94);
 
-    // Dreamy FOV breathing during portal transitions
+    // Portal arc pulses peaking smoothly mid-transition (0.5, 1.5, 2.5, 3.5, 4.5)
+    const arc01 = Math.sin(THREE.MathUtils.clamp((p - 0.18) / 0.74, 0, 1) * Math.PI);
+    const arc12 = Math.sin(THREE.MathUtils.clamp((p - 1.18) / 0.74, 0, 1) * Math.PI);
+    const arc23 = Math.sin(THREE.MathUtils.clamp((p - 2.22) / 0.72, 0, 1) * Math.PI);
+    const arc34 = Math.sin(THREE.MathUtils.clamp((p - 3.24) / 0.7, 0, 1) * Math.PI);
+    const arc45 = Math.sin(THREE.MathUtils.clamp((p - 4.24) / 0.7, 0, 1) * Math.PI);
+
+    // Cinematic FOV breathing during portal transitions
     const perspCam = camera as THREE.PerspectiveCamera;
     if (perspCam.fov !== undefined) {
       const frac = Math.max(0, p) - Math.floor(Math.max(0, p));
-      const portalPulse = Math.pow(Math.sin(frac * Math.PI), 1.4);
-      const desiredFov = 42 + portalPulse * 5.2;
+      const portalPulse = Math.pow(Math.sin(frac * Math.PI), 1.35);
+      const desiredFov = 42 + portalPulse * 5.8;
       if (Math.abs(perspCam.fov - desiredFov) > 0.04) {
-        perspCam.fov = THREE.MathUtils.lerp(perspCam.fov, desiredFov, 0.09);
+        perspCam.fov = THREE.MathUtils.lerp(perspCam.fov, desiredFov, 0.1);
         perspCam.updateProjectionMatrix();
       }
     }
@@ -2247,8 +2458,8 @@ const CameraRig: React.FC<{
     let landX: number;
     let landY: number;
     let landZ: number;
-    let landLookX = -1.75;
-    let landLookY = 0.25;
+    let landLookX = -1.65;
+    let landLookY = 0.28;
     let landLookZ = 0;
 
     if (cyberFocusKey && p > 0.55 && p < 1.65) {
@@ -2261,11 +2472,11 @@ const CameraRig: React.FC<{
       landLookZ = target.look[2];
     } else {
       const landLocal = THREE.MathUtils.clamp((p - 0.72) / 0.8, 0, 1);
-      const angle = landLocal * Math.PI * 0.75 - 0.34 + px * 0.2;
-      const landRadius = 9.8;
+      const angle = landLocal * Math.PI * 0.72 - 0.36 + px * 0.2;
+      const landRadius = 9.5;
       landX = Math.sin(angle) * landRadius;
       landZ = Math.cos(angle) * landRadius;
-      landY = 3.85 + py * 0.32;
+      landY = 3.55 + py * 0.3;
     }
 
     const vAnchor = vaultFocusRef.current;
@@ -2276,29 +2487,29 @@ const CameraRig: React.FC<{
     const vaultPos = [vAnchor.x * 0.25 + px * 0.42 + 0.35, 3.65 + py * 0.3, vAnchor.z * 0.2 + 12.4];
     const contactPos = [px * 1.35, 0.96 + py * 0.68, 6.25];
 
-    let targetX = THREE.MathUtils.lerp(portPos[0], landX, toLand);
-    let targetY = THREE.MathUtils.lerp(portPos[1], landY, toLand);
-    let targetZ = THREE.MathUtils.lerp(portPos[2], landZ, toLand);
+    let targetX = THREE.MathUtils.lerp(portPos[0], landX, toLand) + arc01 * 1.4;
+    let targetY = THREE.MathUtils.lerp(portPos[1], landY, toLand) + arc01 * 0.85;
+    let targetZ = THREE.MathUtils.lerp(portPos[2], landZ, toLand) + arc01 * 0.8;
 
-    targetX = THREE.MathUtils.lerp(targetX, spacePos[0], toSpace);
-    targetY = THREE.MathUtils.lerp(targetY, spacePos[1], toSpace);
-    targetZ = THREE.MathUtils.lerp(targetZ, spacePos[2], toSpace);
+    targetX = THREE.MathUtils.lerp(targetX, spacePos[0], toSpace) - arc12 * 1.65;
+    targetY = THREE.MathUtils.lerp(targetY, spacePos[1], toSpace) + arc12 * 1.55;
+    targetZ = THREE.MathUtils.lerp(targetZ, spacePos[2], toSpace) + arc12 * 1.85;
 
-    targetX = THREE.MathUtils.lerp(targetX, labsPos[0], toLabs);
-    targetY = THREE.MathUtils.lerp(targetY, labsPos[1], toLabs);
-    targetZ = THREE.MathUtils.lerp(targetZ, labsPos[2], toLabs);
+    targetX = THREE.MathUtils.lerp(targetX, labsPos[0], toLabs) + arc23 * 0.95;
+    targetY = THREE.MathUtils.lerp(targetY, labsPos[1], toLabs) - arc23 * 0.45;
+    targetZ = THREE.MathUtils.lerp(targetZ, labsPos[2], toLabs) - arc23 * 1.4;
 
-    targetX = THREE.MathUtils.lerp(targetX, vaultPos[0], toVault);
-    targetY = THREE.MathUtils.lerp(targetY, vaultPos[1], toVault);
-    targetZ = THREE.MathUtils.lerp(targetZ, vaultPos[2], toVault);
+    targetX = THREE.MathUtils.lerp(targetX, vaultPos[0], toVault) + arc34 * 1.25;
+    targetY = THREE.MathUtils.lerp(targetY, vaultPos[1], toVault) + arc34 * 1.6;
+    targetZ = THREE.MathUtils.lerp(targetZ, vaultPos[2], toVault) + arc34 * 1.2;
 
-    targetX = THREE.MathUtils.lerp(targetX, contactPos[0], toContact);
-    targetY = THREE.MathUtils.lerp(targetY, contactPos[1], toContact);
-    targetZ = THREE.MathUtils.lerp(targetZ, contactPos[2], toContact);
+    targetX = THREE.MathUtils.lerp(targetX, contactPos[0], toContact) - arc45 * 1.1;
+    targetY = THREE.MathUtils.lerp(targetY, contactPos[1], toContact) + arc45 * 1.15;
+    targetZ = THREE.MathUtils.lerp(targetZ, contactPos[2], toContact) - arc45 * 0.85;
 
-    camera.position.x += (targetX - camera.position.x) * 0.08;
-    camera.position.y += (targetY - camera.position.y) * 0.08;
-    camera.position.z += (targetZ - camera.position.z) * 0.08;
+    camera.position.x += (targetX - camera.position.x) * 0.085;
+    camera.position.y += (targetY - camera.position.y) * 0.085;
+    camera.position.z += (targetZ - camera.position.z) * 0.085;
 
     let lx = THREE.MathUtils.lerp(0, landLookX, toLand);
     let ly = THREE.MathUtils.lerp(0, landLookY, toLand);
