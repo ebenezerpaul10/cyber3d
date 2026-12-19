@@ -396,10 +396,12 @@ const PortraitChapter3D: React.FC<{
     return [albedo, depth, normal];
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, size }) => {
     const p = scrollRef.current;
     const px = pointerRef.current.x;
     const py = pointerRef.current.y;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
 
     const fade = 1 - THREE.MathUtils.smoothstep(p, 0.14, 0.68);
     const exitEase = 1 - fade;
@@ -408,12 +410,15 @@ const PortraitChapter3D: React.FC<{
     if (groupRef.current) {
       groupRef.current.visible = visible;
       groupRef.current.rotation.set(exitEase * 0.08, -exitEase * 0.14, 0);
+      const baseX = THREE.MathUtils.lerp(0.62, 0.0, portraitMix);
+      const baseY = THREE.MathUtils.lerp(-0.34, 0.88, portraitMix);
       groupRef.current.position.set(
-        0.62 - exitEase * 0.38,
-        -0.34 + exitEase * 0.58,
+        baseX - exitEase * 0.38,
+        baseY + exitEase * 0.58,
         -exitEase * 2.2
       );
-      const sc = 0.88 * (1 - exitEase * 0.22);
+      const baseScale = THREE.MathUtils.lerp(0.88, 0.64, portraitMix);
+      const sc = baseScale * (1 - exitEase * 0.22);
       groupRef.current.scale.set(sc, sc, sc);
     }
 
@@ -769,18 +774,21 @@ const CyberLandChapter3D: React.FC<{
     });
   }, []);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, size }, delta) => {
     const t = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
     const w = chapterWeight(p, 0.35, 0.88, 1.38, 1.9);
     const exitToSpace = THREE.MathUtils.smoothstep(p, 1.38, 1.9);
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
       const enterLift = THREE.MathUtils.lerp(-1.15, 0.06, THREE.MathUtils.smoothstep(p, 0.35, 0.88));
-      rootRef.current.position.set(0, enterLift + exitToSpace * 2.15, -exitToSpace * 2.6);
-      const sc = THREE.MathUtils.lerp(0.72, 1.0, w) * (1 - exitToSpace * 0.32);
+      const portraitLiftY = THREE.MathUtils.lerp(0, 0.52, portraitMix);
+      rootRef.current.position.set(0, enterLift + portraitLiftY + exitToSpace * 2.15, -exitToSpace * 2.6);
+      const sc = THREE.MathUtils.lerp(0.72, 1.0, w) * THREE.MathUtils.lerp(1, 0.78, portraitMix) * (1 - exitToSpace * 0.32);
       rootRef.current.scale.set(sc, sc, sc);
     }
 
@@ -1206,18 +1214,24 @@ const GalaxySolarChapter3D: React.FC<{
     return { galaxyGeo: gGeo, asteroidGeo: aGeo };
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, size }) => {
     const t = clock.getElapsedTime();
     const p = scrollRef.current;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
     const w = chapterWeight(p, 1.38, 1.9, 2.32, 2.86);
     const exitToLabs = THREE.MathUtils.smoothstep(p, 2.32, 2.86);
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
       const enterLift = (1 - THREE.MathUtils.smoothstep(p, 1.38, 1.9)) * -1.4;
-      const sc = THREE.MathUtils.lerp(0.28, 0.84, w) * (1 - exitToLabs * 0.45);
+      const sc = THREE.MathUtils.lerp(0.28, 0.84, w) * THREE.MathUtils.lerp(1, 0.7, portraitMix) * (1 - exitToLabs * 0.45);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(1.94, 0.1 + enterLift, -exitToLabs * 2.4);
+      rootRef.current.position.set(
+        THREE.MathUtils.lerp(1.94, 0.0, portraitMix),
+        THREE.MathUtils.lerp(0.1, 0.78, portraitMix) + enterLift,
+        -exitToLabs * 2.4
+      );
       rootRef.current.rotation.x = 0.44 + pointerRef.current.y * 0.14 - exitToLabs * 0.28;
       rootRef.current.rotation.y = pointerRef.current.x * 0.22 + exitToLabs * 0.75;
     }
@@ -1635,10 +1649,12 @@ const LabsParticleSphereChapter3D: React.FC<{
     [cardPositions]
   );
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, size }, delta) => {
     const t = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
     const w = chapterWeight(p, 2.28, 2.86, 3.35, 3.86);
 
     const nextShow = w > 0.55;
@@ -1649,11 +1665,15 @@ const LabsParticleSphereChapter3D: React.FC<{
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.008;
-      const sc = THREE.MathUtils.lerp(0.32, 0.98, w);
+      const sc = THREE.MathUtils.lerp(0.32, 0.98, w) * THREE.MathUtils.lerp(1, 0.74, portraitMix);
       rootRef.current.scale.setScalar(sc);
       const enterZ = (1 - THREE.MathUtils.smoothstep(p, 2.28, 2.86)) * -1.45;
       const exitZ = THREE.MathUtils.smoothstep(p, 3.35, 3.86) * -1.35;
-      rootRef.current.position.set(2.02, 0.02, enterZ + exitZ);
+      rootRef.current.position.set(
+        THREE.MathUtils.lerp(2.02, 0.0, portraitMix),
+        THREE.MathUtils.lerp(0.02, 0.76, portraitMix),
+        enterZ + exitZ
+      );
       rootRef.current.rotation.y = pointerRef.current.x * 0.24;
       rootRef.current.rotation.x = pointerRef.current.y * 0.14;
     }
@@ -1995,10 +2015,12 @@ const ContactObservatoryChapter3D: React.FC<{
     });
   }, []);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, size }, delta) => {
     const t = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
     const w = THREE.MathUtils.smoothstep(p, 4.5, 4.92);
 
     const targetSpeed =
@@ -2011,9 +2033,13 @@ const ContactObservatoryChapter3D: React.FC<{
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.58, 1.0, w);
+      const sc = THREE.MathUtils.lerp(0.58, 1.0, w) * THREE.MathUtils.lerp(1, 0.8, portraitMix);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(1.68, -0.18, 0);
+      rootRef.current.position.set(
+        THREE.MathUtils.lerp(1.68, 0.0, portraitMix),
+        THREE.MathUtils.lerp(-0.18, 1.32, portraitMix),
+        0
+      );
     }
 
     // Full-world look-around gaze sweep exclusively in Observatory realm
@@ -2422,13 +2448,17 @@ const CameraRig: React.FC<{
   cyberFocusKey: CyberFocusKey;
   vaultFocusRef: React.MutableRefObject<THREE.Vector3>;
 }> = ({ scrollRef, pointerRef, cyberFocusKey, vaultFocusRef }) => {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const lookTarget = useMemo(() => new THREE.Vector3(0, 0, 0), []);
 
   useFrame(() => {
     const p = scrollRef.current;
-    const px = pointerRef.current.x;
-    const py = pointerRef.current.y;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
+    const distScale = aspect < 1.0 ? THREE.MathUtils.clamp(1.06 / Math.max(aspect, 0.62), 1.0, 1.48) : 1.0;
+    const parallaxGain = THREE.MathUtils.lerp(1.0, 0.35, portraitMix);
+    const px = pointerRef.current.x * parallaxGain;
+    const py = pointerRef.current.y * parallaxGain;
 
     const toLand = THREE.MathUtils.smoothstep(p, 0.18, 0.92);
     const toSpace = THREE.MathUtils.smoothstep(p, 1.18, 1.92);
@@ -2443,12 +2473,13 @@ const CameraRig: React.FC<{
     const arc34 = Math.sin(THREE.MathUtils.clamp((p - 3.24) / 0.7, 0, 1) * Math.PI);
     const arc45 = Math.sin(THREE.MathUtils.clamp((p - 4.24) / 0.7, 0, 1) * Math.PI);
 
-    // Cinematic FOV breathing during portal transitions
+    // Aspect-adaptive FOV + cinematic breathing during portal transitions
     const perspCam = camera as THREE.PerspectiveCamera;
     if (perspCam.fov !== undefined) {
       const frac = Math.max(0, p) - Math.floor(Math.max(0, p));
       const portalPulse = Math.pow(Math.sin(frac * Math.PI), 1.35);
-      const desiredFov = 42 + portalPulse * 5.8;
+      const baseFov = aspect < 0.68 ? 54 : aspect < 0.98 ? 48 : aspect < 1.25 ? 45 : 42;
+      const desiredFov = baseFov + portalPulse * 5.2;
       if (Math.abs(perspCam.fov - desiredFov) > 0.04) {
         perspCam.fov = THREE.MathUtils.lerp(perspCam.fov, desiredFov, 0.1);
         perspCam.updateProjectionMatrix();
@@ -2458,34 +2489,38 @@ const CameraRig: React.FC<{
     let landX: number;
     let landY: number;
     let landZ: number;
-    let landLookX = -1.65;
-    let landLookY = 0.28;
+    let landLookX = THREE.MathUtils.lerp(-1.65, -0.06, portraitMix);
+    let landLookY = THREE.MathUtils.lerp(0.28, -0.82, portraitMix);
     let landLookZ = 0;
 
     if (cyberFocusKey && p > 0.55 && p < 1.65) {
       const target = CYBER_CAMERA_TARGETS[cyberFocusKey];
       landX = target.pos[0];
       landY = target.pos[1];
-      landZ = target.pos[2];
+      landZ = target.pos[2] * THREE.MathUtils.lerp(1, 1.25, portraitMix);
       landLookX = target.look[0];
       landLookY = target.look[1];
       landLookZ = target.look[2];
     } else {
       const landLocal = THREE.MathUtils.clamp((p - 0.72) / 0.8, 0, 1);
       const angle = landLocal * Math.PI * 0.72 - 0.36 + px * 0.2;
-      const landRadius = 9.5;
+      const landRadius = 9.5 * distScale;
       landX = Math.sin(angle) * landRadius;
       landZ = Math.cos(angle) * landRadius;
-      landY = 3.55 + py * 0.3;
+      landY = THREE.MathUtils.lerp(3.55, 4.15, portraitMix) + py * 0.3;
     }
 
     const vAnchor = vaultFocusRef.current;
 
-    const portPos = [0, 0.08, 4.35];
-    const spacePos = [px * 0.35, 0.34 + py * 0.25, 7.15];
-    const labsPos = [px * 0.28, 0.15 + py * 0.22, 6.4];
-    const vaultPos = [vAnchor.x * 0.25 + px * 0.42 + 0.35, 3.65 + py * 0.3, vAnchor.z * 0.2 + 12.4];
-    const contactPos = [px * 1.35, 0.96 + py * 0.68, 6.25];
+    const portPos = [0, THREE.MathUtils.lerp(0.08, -0.08, portraitMix), 4.35 * THREE.MathUtils.lerp(1, 1.22, portraitMix)];
+    const spacePos = [px * 0.35, 0.34 + py * 0.25, 7.15 * distScale];
+    const labsPos = [px * 0.28, 0.15 + py * 0.22, 6.4 * distScale];
+    const vaultPos = [
+      vAnchor.x * THREE.MathUtils.lerp(0.25, 0.12, portraitMix) + px * 0.42 + THREE.MathUtils.lerp(0.35, 0, portraitMix),
+      THREE.MathUtils.lerp(3.65, 4.2, portraitMix) + py * 0.3,
+      vAnchor.z * 0.2 + 12.4 * distScale,
+    ];
+    const contactPos = [px * 1.35, THREE.MathUtils.lerp(0.96, 0.88, portraitMix) + py * 0.68, 6.25 * distScale];
 
     let targetX = THREE.MathUtils.lerp(portPos[0], landX, toLand) + arc01 * 1.4;
     let targetY = THREE.MathUtils.lerp(portPos[1], landY, toLand) + arc01 * 0.85;
@@ -2515,20 +2550,20 @@ const CameraRig: React.FC<{
     let ly = THREE.MathUtils.lerp(0, landLookY, toLand);
     let lz = THREE.MathUtils.lerp(0, landLookZ, toLand);
 
-    lx = THREE.MathUtils.lerp(lx, -0.15, toSpace);
-    ly = THREE.MathUtils.lerp(ly, 0, toSpace);
+    lx = THREE.MathUtils.lerp(lx, THREE.MathUtils.lerp(-0.15, 0.0, portraitMix), toSpace);
+    ly = THREE.MathUtils.lerp(ly, THREE.MathUtils.lerp(0, -0.82, portraitMix), toSpace);
     lz = THREE.MathUtils.lerp(lz, 0, toSpace);
 
-    lx = THREE.MathUtils.lerp(lx, -0.1, toLabs);
-    ly = THREE.MathUtils.lerp(ly, 0, toLabs);
+    lx = THREE.MathUtils.lerp(lx, THREE.MathUtils.lerp(-0.1, 0.0, portraitMix), toLabs);
+    ly = THREE.MathUtils.lerp(ly, THREE.MathUtils.lerp(0, -0.78, portraitMix), toLabs);
     lz = THREE.MathUtils.lerp(lz, 0, toLabs);
 
-    lx = THREE.MathUtils.lerp(lx, vAnchor.x * 0.25 + 0.35, toVault);
-    ly = THREE.MathUtils.lerp(ly, 0.78, toVault);
+    lx = THREE.MathUtils.lerp(lx, vAnchor.x * THREE.MathUtils.lerp(0.25, 0.12, portraitMix) + THREE.MathUtils.lerp(0.35, 0, portraitMix), toVault);
+    ly = THREE.MathUtils.lerp(ly, THREE.MathUtils.lerp(0.78, -0.58, portraitMix), toVault);
     lz = THREE.MathUtils.lerp(lz, vAnchor.z * 0.25 - 0.5, toVault);
 
-    lx = THREE.MathUtils.lerp(lx, 1.15 + px * 2.15, toContact);
-    ly = THREE.MathUtils.lerp(ly, 0.26 + py * 1.35, toContact);
+    lx = THREE.MathUtils.lerp(lx, THREE.MathUtils.lerp(1.15, 0.0, portraitMix) + px * 2.15, toContact);
+    ly = THREE.MathUtils.lerp(ly, THREE.MathUtils.lerp(0.26, -0.52, portraitMix) + py * 1.35, toContact);
     lz = THREE.MathUtils.lerp(lz, -3.0 + py * 0.85, toContact);
 
     lookTarget.set(lx, ly, lz);
@@ -2556,6 +2591,15 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
   const pointerRef = useGlobalPointer();
   const vaultFocusRef = useRef(new THREE.Vector3(0, 0.72, -0.5));
   const theme = 'dark' as const;
+  const [isCompactDevice, setIsCompactDevice] = React.useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsCompactDevice(window.innerWidth < 768);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const computeChapterFloat = () => {
@@ -2596,10 +2640,10 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
   return (
     <div className="canvas-backdrop" aria-hidden="true">
       <Canvas
-        shadows
-        dpr={[1, 1.75]}
+        shadows={!isCompactDevice}
+        dpr={isCompactDevice ? [1, 1.35] : [1, 1.75]}
         camera={{ position: [0, 0.08, 4.35], fov: 42 }}
-        gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }}
+        gl={{ antialias: !isCompactDevice, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
       >
         <SurrealAtmosphere theme={theme} scrollRef={scrollProgressRef} pointerRef={pointerRef} />
         <CameraRig
@@ -2642,7 +2686,14 @@ export const Unified3DStage: React.FC<Unified3DStageProps> = ({
           robotGait={robotGait}
           onCycleRobotGait={onCycleRobotGait}
         />
-        <Sparkles count={48} scale={[11, 6, 11]} size={1.6} speed={0.22} color={GOLD_LIGHT} opacity={0.34} />
+        <Sparkles
+          count={isCompactDevice ? 22 : 48}
+          scale={[11, 6, 11]}
+          size={1.6}
+          speed={0.22}
+          color={GOLD_LIGHT}
+          opacity={0.34}
+        />
         <PostProcessingEffects scrollRef={scrollProgressRef} theme={theme} />
       </Canvas>
     </div>

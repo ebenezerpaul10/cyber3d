@@ -15,6 +15,7 @@ import {
   RotateCcw,
   HelpCircle,
   Magnet,
+  Menu,
 } from 'lucide-react';
 import {
   CORE_DUMP_ENTRIES,
@@ -70,8 +71,12 @@ export function App() {
   const [activeNav, setActiveNav] = useState('home');
   const [scrolledHeader, setScrolledHeader] = useState(false);
   const [transitionVeil, setTransitionVeil] = useState(false);
-  const [autoSnap, setAutoSnap] = useState(true);
+  const [autoSnap, setAutoSnap] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return !window.matchMedia?.('(pointer: coarse)').matches;
+  });
   const [scrollHelpOpen, setScrollHelpOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const autoSnapRef = useRef(true);
   const programmaticScrollRef = useRef(0);
   const activeNavIdxRef = useRef(0);
@@ -256,6 +261,7 @@ export function App() {
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (e.key === 'Escape') {
         setScrollHelpOpen(false);
+        setMobileNavOpen(false);
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -346,6 +352,7 @@ export function App() {
     soundEngine.playClick();
     programmaticScrollRef.current = Date.now() + 900;
     setScrollHelpOpen(false);
+    setMobileNavOpen(false);
     setTransitionVeil(true);
     window.setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -449,12 +456,63 @@ export function App() {
             })}
           </nav>
 
+          {/* Compact Active Realm Indicator + Drawer Toggle for Tablets & Phones */}
+          <button
+            type="button"
+            className="mobile-realm-trigger hoverable"
+            onClick={() => {
+              soundEngine.playClick();
+              setMobileNavOpen((prev) => !prev);
+            }}
+            aria-expanded={mobileNavOpen}
+            aria-label="Toggle Chapter Menu"
+          >
+            <span className="mobile-realm-label">
+              {NAV_ITEMS.find((n) => n.id === activeNav)?.label ?? '01 Portrait'}
+            </span>
+            {mobileNavOpen ? <X size={15} /> : <Menu size={15} />}
+          </button>
+
           <div className="pill-header-right">
             <span className="pill-clock" title="Coimbatore IST to UTC">
               CBE {istTime} · UTC {utcTime}
             </span>
           </div>
         </div>
+
+        <AnimatePresence>
+          {mobileNavOpen && (
+            <motion.nav
+              className="mobile-nav-drawer"
+              aria-label="Mobile & Tablet Chapter Navigation"
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ duration: 0.24, ease: GRAND_EASE }}
+            >
+              <div className="mobile-nav-grid">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = activeNav === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mobile-nav-item hoverable ${isActive ? 'is-active' : ''}`}
+                      onClick={() => scrollToChapter(item.id)}
+                    >
+                      <span>{item.label}</span>
+                      <ArrowUpRight size={13} />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mobile-nav-meta">
+                <span>CBE {istTime} · UTC {utcTime}</span>
+                <span>{PROFILE.osSetup.primary}</span>
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* Right-Edge Vertical Chapter Progress Rail + Scroll Help */}
@@ -1235,6 +1293,26 @@ export function App() {
           </div>
 
           <div className="footer-controls">
+            <div className="footer-step-controls" aria-label="Realm Stepper">
+              <button
+                type="button"
+                className="rail-icon-btn hoverable"
+                onClick={() => stepChapter(-1)}
+                disabled={activeNav === NAV_ITEMS[0].id}
+                aria-label="Previous Realm"
+              >
+                <ArrowUp size={13} />
+              </button>
+              <button
+                type="button"
+                className="rail-icon-btn hoverable"
+                onClick={() => stepChapter(1)}
+                disabled={activeNav === NAV_ITEMS[NAV_ITEMS.length - 1].id}
+                aria-label="Next Realm"
+              >
+                <ArrowDown size={13} />
+              </button>
+            </div>
             <span className="footer-meta-text">CYBERSECURITY PORTFOLIO · ARCHIVE 2026</span>
           </div>
         </footer>

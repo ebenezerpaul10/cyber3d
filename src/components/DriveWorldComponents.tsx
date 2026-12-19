@@ -313,10 +313,12 @@ export const DefenseVaultChapter3D: React.FC<{
     return geos;
   }, []);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, size }, delta) => {
     const t = clock.getElapsedTime();
     const dt = Math.min(delta, 0.05);
     const p = scrollRef.current;
+    const aspect = size.width / Math.max(1, size.height);
+    const portraitMix = THREE.MathUtils.clamp((1.05 - aspect) / 0.5, 0, 1);
     const w = chapterWeight(p, 3.5, 3.92, 4.5, 4.92);
 
     const nextShow = w > 0.55;
@@ -327,9 +329,13 @@ export const DefenseVaultChapter3D: React.FC<{
 
     if (rootRef.current) {
       rootRef.current.visible = w > 0.01;
-      const sc = THREE.MathUtils.lerp(0.72, 0.88, w);
+      const sc = THREE.MathUtils.lerp(0.72, 0.88, w) * THREE.MathUtils.lerp(1, 0.66, portraitMix);
       rootRef.current.scale.setScalar(sc);
-      rootRef.current.position.set(3.25, -0.58, 0);
+      rootRef.current.position.set(
+        THREE.MathUtils.lerp(3.25, 0.0, portraitMix),
+        THREE.MathUtils.lerp(-0.58, 0.35, portraitMix),
+        0
+      );
       rootRef.current.rotation.y = pointerRef.current.x * 0.05;
       rootRef.current.rotation.x = pointerRef.current.y * 0.024;
     }

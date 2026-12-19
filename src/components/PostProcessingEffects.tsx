@@ -100,7 +100,8 @@ export const PostProcessingEffects: React.FC<{
   }, [gl, scene, camera]);
 
   useEffect(() => {
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    const maxDpr = size.width < 768 ? 1.25 : 1.75;
+    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     composer.setSize(size.width, size.height);
     bloomPass.resolution.set(size.width, size.height);
   }, [composer, bloomPass, size.width, size.height]);
